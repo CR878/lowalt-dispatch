@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -42,6 +43,8 @@ from services.assistant.tools import (
     real_route_for_intake,
 )
 from services.assistant.vehicles import CustomVehicle, VehicleTestInput
+from services.identity.oauth import public_origin
+from services.identity.oauth import router as oauth_router
 from services.identity.routes import COOKIE
 from services.identity.routes import router as identity_router
 from services.identity.store import IdentityStore
@@ -86,6 +89,7 @@ app = FastAPI(
 )
 app.include_router(dispatch_router)
 app.include_router(identity_router)
+app.include_router(oauth_router)
 
 
 class PlanningGateway:
@@ -94,7 +98,10 @@ class PlanningGateway:
 
 
 app.mount("/api/planning", PlanningGateway())
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+allowed_hosts = ["127.0.0.1", "localhost", "testserver"]
+if (oauth_origin := public_origin()) and (oauth_host := urlsplit(oauth_origin).hostname):
+    allowed_hosts.append(oauth_host)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 settings = Settings.from_env()
 engine = Engine(settings)
 navigation_slot = threading.BoundedSemaphore(1)
@@ -487,6 +494,7 @@ async def local_requests(request: Request, call_next):
         "http://localhost:4174",
         "http://127.0.0.1:8012",
         "http://localhost:8012",
+        public_origin(),
     }:
         return JSONResponse({"detail": "Origin is not allowed"}, status_code=403)
     path = request.url.path
@@ -496,6 +504,14 @@ async def local_requests(request: Request, call_next):
         "/api/auth/register",
         "/api/auth/login",
         "/api/auth/mfa/login",
+        "/api/auth/challenge",
+        "/api/auth/sms/send",
+        "/api/auth/sms/verify",
+        "/api/auth/oauth/providers",
+        "/api/auth/oauth/wechat/start",
+        "/api/auth/oauth/wechat/callback",
+        "/api/auth/oauth/qq/start",
+        "/api/auth/oauth/qq/callback",
         "/api/assistant/health",
     }
     if path.startswith("/api/"):

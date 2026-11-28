@@ -1,0 +1,847 @@
+/* Operations keep the map and the live readings at the top of the hierarchy. */
+#root :is(.console-embedded, .aircraft-page) {
+  --op-ink: var(--ds-ink, light-dark(#222236, #efeff6));
+  --op-muted: var(--ds-muted, light-dark(#5b5b70, #a6a6b6));
+  --op-surface: var(--ds-surface, light-dark(#fff, #20202b));
+  --op-soft: var(--ds-soft, light-dark(#f3f3f7, #272733));
+  --op-line: var(--ds-line, light-dark(#e0dfe9, #363644));
+  --op-accent: var(--ds-accent, light-dark(#4956d3, #aeb4fa));
+  --op-action: var(--ds-action, #4956d3);
+  --op-on-action: var(--ds-on-action, #fff);
+  --op-active: color-mix(in srgb, var(--op-accent) 12%, var(--op-surface));
+  --op-glass: var(--ds-glass, light-dark(#fbfbfeed, #20202bed));
+  --op-shadow: 0 2px 10px light-dark(#26264106, #0003);
+  --op-spring: linear(0, 0.24 12%, 0.74 26%, 1.04 44%, 1.07 53%, 0.99 76%, 1);
+}
+
+#root .console-embedded .page-heading h1,
+#root .aircraft-page .aircraft-heading h1 {
+  color: var(--op-ink);
+  font-size: clamp(25px, 2.4vw, 34px);
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+#root .console-embedded .page-heading .eyebrow,
+#root .aircraft-page .aircraft-eyebrow {
+  color: var(--op-accent);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 630;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+}
+
+#root
+  .console-embedded
+  :is(
+    .summary-strip,
+    .workspace .panel,
+    .bottom-grid .panel,
+    .live-telemetry-details
+  ) {
+  background: var(--op-surface);
+  border-color: var(--op-line);
+  border-radius: 12px;
+  box-shadow: var(--op-shadow);
+}
+
+#root .console-embedded .summary-current {
+  background: var(--op-soft);
+}
+
+#root .console-embedded > .rail {
+  background: var(--op-glass);
+  border-color: var(--op-line);
+}
+
+#root .console-embedded > .rail .rail-top .icon-button.is-active {
+  background: var(--op-active);
+  border-color: var(--op-line);
+  color: var(--op-accent);
+}
+
+#root .console-embedded .tiny-drone {
+  border-color: var(--op-line);
+  background: var(--op-active);
+  color: var(--op-accent);
+}
+
+#root .console-embedded .summary-item strong,
+#root .console-embedded .summary-current > div > strong,
+#root .console-embedded .flight-main-metrics > div > strong {
+  color: var(--op-ink);
+  font-weight: 600;
+}
+
+#root .console-embedded .summary-item > span,
+#root .console-embedded .map-breadcrumb,
+#root .console-embedded .flight-main-metrics > div > span:first-child {
+  color: var(--op-muted);
+}
+
+#root .console-embedded .map-toolbar {
+  height: auto;
+  min-height: 52px;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding-block: 4px;
+  background: var(--op-glass);
+  border-color: var(--op-line);
+  backdrop-filter: blur(18px) saturate(112%);
+}
+
+#root .console-embedded .map-title strong {
+  color: var(--op-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#root .console-embedded .map-title .live-dot {
+  color: var(--op-accent);
+  background: currentColor;
+}
+
+#root .console-embedded .map-toolbar-actions {
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+#root .console-embedded .map-toolbar-actions .segmented {
+  padding: 0;
+  border: 0;
+  background: var(--op-soft);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--op-line);
+}
+
+#root
+  .console-embedded
+  :is(
+    .map-toolbar-actions button,
+    .map-zoom .icon-button,
+    .layer-menu button,
+    .heading-actions .button,
+    .telemetry-section-nav a
+  ),
+#root .aircraft-page :is(button, select, summary),
+#root
+  .aeris-demo
+  :is(
+    .demo-brand a,
+    .demo-view-switch button,
+    .demo-studio-angles button,
+    .demo-primary,
+    .demo-play-actions button,
+    .demo-controls nav button,
+    .demo-algorithm-map button,
+    .demo-exit-capture
+  ) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#root
+  .console-embedded
+  :is(
+    .map-toolbar-actions button,
+    .map-zoom .icon-button,
+    .heading-actions .button,
+    .telemetry-section-nav a
+  ) {
+  border-radius: 10px;
+  transition:
+    transform 400ms var(--op-spring),
+    background 160ms,
+    color 160ms,
+    border-color 160ms;
+}
+
+#root
+  .console-embedded
+  .map-toolbar-actions
+  :is(
+    .map-surface-toggle,
+    .map-locate-button,
+    .icon-button,
+    .segmented button
+  ) {
+  background: transparent;
+  color: var(--op-muted);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+#root
+  .console-embedded
+  .map-toolbar-actions
+  button:is(
+    .selected,
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    .is-active
+  ) {
+  background: var(--op-active);
+  color: var(--op-accent);
+}
+
+#root
+  .console-embedded
+  :is(
+    .map-stage .glass,
+    .map-toolbar .layer-menu,
+    .map-legend,
+    .weather-hud,
+    .location-panel,
+    .real-routing,
+    .nav-workspace,
+    .review-map-label,
+    .assistant-preview-label
+  ) {
+  background: var(--op-glass);
+  border: 1px solid var(--op-line);
+  border-radius: 13px;
+  box-shadow: var(--op-shadow);
+  backdrop-filter: blur(16px) saturate(116%);
+}
+
+#root .console-embedded .map-toolbar .layer-menu {
+  max-height: min(55vh, 388px);
+  overflow: auto;
+  right: 12px;
+  padding: 10px 12px;
+}
+
+#root .console-embedded .map-stage .terrain-status.changed {
+  border-color: light-dark(#d4a44b, #997444);
+}
+
+#root .console-embedded .mission-card h3,
+#root .console-embedded .panel-title h2,
+#root .console-embedded .live-telemetry-details h2 {
+  color: var(--op-ink);
+  font-weight: 650;
+}
+
+#root .console-embedded .panel-title {
+  background: #17171e;
+  border-color: #3b3b50;
+  color: #f4f4fa;
+  border-radius: 14px 14px 0 0;
+}
+
+#root .console-embedded .panel-title h2 {
+  color: #f4f4fa;
+  font-size: 14px;
+}
+
+#root .console-embedded .panel-title h2 > span {
+  color: #bfc1d6;
+}
+#root .console-embedded .panel-title svg {
+  color: #babfff;
+}
+#root .console-embedded .panel-title button:hover {
+  background: #ffffff1a;
+}
+
+#root .console-embedded .panel-title svg,
+#root .console-embedded .mission-card-top > span {
+  color: var(--op-accent);
+}
+
+#root .console-embedded .flight-main-metrics,
+#root .console-embedded .battery-block,
+#root .console-embedded .margin-content,
+#root .console-embedded .current-chart {
+  background: var(--op-surface);
+}
+
+#root .console-embedded .heading-actions .button.primary {
+  background: var(--op-action);
+  border-color: var(--op-action);
+  color: var(--op-on-action);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--op-action) 25%, transparent);
+}
+
+#root
+  .console-embedded
+  :is(
+    .real-routing-body > button,
+    .nav-workspace .nav-button,
+    .location-panel button,
+    .real-routing summary
+  ) {
+  min-height: 44px;
+  border-radius: 9px;
+}
+
+#root
+  .console-embedded
+  :is(
+    .real-routing-body > button:first-of-type,
+    .nav-workspace .nav-button.primary
+  ) {
+  color: var(--op-on-action);
+  background: var(--op-action);
+  border-color: var(--op-action);
+  font-weight: 620;
+}
+
+#root .console-embedded :is(.real-routing input, .real-routing select) {
+  min-height: 44px;
+  color: var(--op-ink);
+  background: var(--op-soft);
+  border-color: var(--op-line);
+}
+
+#root .console-embedded .real-routing-body > p:nth-of-type(2) {
+  color: var(--op-ink);
+  font-size: 15px;
+  font-weight: 640;
+}
+
+#root .console-embedded .real-routing summary {
+  align-content: center;
+  color: var(--op-accent);
+}
+
+#root .console-embedded .telemetry-section-nav a,
+#root .console-embedded .live-trend,
+#root .console-embedded .live-metrics caption {
+  background: var(--op-soft);
+  border-color: var(--op-line);
+  color: var(--op-ink);
+}
+
+#root .console-embedded .live-trend {
+  --trend-color: light-dark(#55638c, #a7b6e1);
+  border-radius: 12px;
+  padding: 14px;
+}
+
+#root .console-embedded .live-trend[data-series="speed"],
+#root .console-embedded .live-local-track {
+  --trend-color: var(--op-accent);
+  --track-accent: var(--op-accent);
+}
+
+#root .console-embedded .live-local-track {
+  background: var(--op-soft);
+}
+
+#root .console-embedded .live-trend-grid {
+  stroke: var(--op-line);
+}
+
+#root
+  .console-embedded
+  :is(.live-trend-axis, .live-track-scale text, .live-track-direction) {
+  fill: var(--op-muted);
+}
+
+#root .console-embedded .live-telemetry-details {
+  padding: clamp(14px, 2vw, 24px);
+}
+
+#root .console-embedded .live-telemetry-details h2 {
+  font-size: 18px;
+}
+
+#root .console-embedded .live-metrics :is(th, td) {
+  border-color: var(--op-line);
+}
+
+/* Specifications share aligned number columns and reveal sources on demand. */
+#root .aircraft-page {
+  --ac-bg: var(--op-surface);
+  --ac-text: var(--op-ink);
+  --ac-muted: var(--op-muted);
+  --ac-line: var(--op-line);
+  --ac-soft: var(--op-soft);
+  --ac-blue: var(--op-accent);
+}
+
+#root
+  .aircraft-page
+  :is(
+    .aircraft-card,
+    .aircraft-test-panel,
+    .aircraft-editor,
+    .aircraft-custom-row,
+    .aircraft-topline,
+    .aircraft-empty
+  ) {
+  border-radius: 12px;
+  box-shadow: var(--op-shadow);
+}
+
+#root .aircraft-page .aircraft-topline {
+  gap: 10px 24px;
+  background: var(--op-soft);
+  font-size: 12px;
+}
+
+#root
+  .aircraft-page
+  :is(.aircraft-topline span:first-child, .aircraft-card-top) {
+  color: var(--op-accent);
+}
+
+#root .aircraft-page .aircraft-card-top {
+  margin-bottom: 21px;
+}
+
+#root .aircraft-page .aircraft-badge {
+  background: var(--op-soft);
+  color: var(--op-muted);
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+#root .aircraft-page .aircraft-card h3 {
+  font-weight: 670;
+}
+
+#root
+  .aircraft-page
+  :is(
+    .aircraft-description,
+    .aircraft-maker,
+    .aircraft-configuration,
+    .aircraft-specs > div
+  ) {
+  font-size: 12px;
+}
+
+#root .aircraft-page .aircraft-specs strong {
+  font-feature-settings: "tnum";
+}
+
+#root .aircraft-page .aircraft-card.selected {
+  border-color: var(--op-accent);
+  box-shadow: 0 0 0 2px var(--op-active);
+}
+
+#root .aircraft-page :is(.aircraft-action, input, select, textarea) {
+  border-radius: 10px;
+  border-color: var(--op-line);
+}
+
+#root .aircraft-page .aircraft-action.primary {
+  color: var(--op-on-action);
+  background: var(--op-action);
+  border-color: var(--op-action);
+}
+
+#root .aircraft-page .aircraft-action.chosen {
+  color: var(--op-accent);
+  border-color: var(--op-accent);
+  background: var(--op-active);
+}
+
+#root .aircraft-page .aircraft-card summary {
+  display: list-item;
+  align-content: center;
+  color: var(--op-accent);
+  font-size: 12px;
+}
+
+#root .console-embedded .page-heading {
+  padding: 12px 0 16px;
+  gap: 14px 20px;
+  border-bottom: 1px solid var(--op-line);
+}
+
+#root .console-embedded .heading-actions {
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#root .console-embedded .heading-actions .button:not(.primary) {
+  border-color: var(--op-line);
+  background: var(--op-surface);
+  color: var(--op-muted);
+}
+
+#root
+  .console-embedded[data-console-mode="telemetry"]
+  .heading-actions
+  .new-task-button {
+  background: var(--op-surface);
+  border-color: var(--op-line);
+  color: var(--op-muted);
+  box-shadow: none;
+}
+
+#root .console-embedded .heading-actions .button.telemetry-details-link {
+  background: var(--op-action);
+  border-color: var(--op-action);
+  color: var(--op-on-action);
+  width: auto;
+  height: auto;
+  font-size: 12px;
+  gap: 6px;
+  padding-inline: 11px;
+}
+
+#root .console-embedded .summary-strip {
+  margin-block: 14px 18px;
+}
+
+#root .console-embedded .summary-item {
+  min-width: 0;
+}
+
+#root .console-embedded .summary-item::after {
+  background: var(--op-line);
+}
+
+#root .console-embedded .summary-item > span {
+  margin-bottom: 6px;
+}
+
+#root
+  .console-embedded
+  :is(
+    .summary-item strong,
+    .summary-current strong,
+    .map-breadcrumb,
+    .map-coordinates,
+    .playback-time,
+    .battery-values,
+    .live-track-caption
+  ),
+#root .aircraft-page :is(.aircraft-specs strong, .aircraft-topline strong) {
+  font-family: var(--ds-mono, var(--mono));
+  font-variant-numeric: tabular-nums;
+}
+
+#root .console-embedded .summary-item strong {
+  font-size: clamp(12px, 1vw, 15px);
+}
+
+#root .console-embedded .summary-safe {
+  border-inline-start: 1px solid var(--op-line);
+  color: var(--op-muted);
+  background: var(--op-soft);
+}
+
+#root .console-embedded .summary-safe svg,
+#root .console-embedded .summary-safe small {
+  color: inherit;
+}
+
+#root .console-embedded[data-console-mode="telemetry"] .flight-main-metrics {
+  background: linear-gradient(155deg, var(--op-active), var(--op-surface) 74%);
+}
+
+#root .console-embedded[data-console-mode="telemetry"] .link-summary strong {
+  color: var(--op-accent);
+}
+
+#root .aircraft-page .aircraft-heading {
+  border-bottom: 1px solid var(--op-line);
+  margin-bottom: 18px;
+}
+
+#root .aircraft-page .aircraft-topline {
+  border-radius: 9px;
+  background: var(--op-surface);
+  box-shadow: none;
+}
+
+#root .aircraft-page .aircraft-topline strong {
+  color: var(--op-ink);
+  font-size: 15px;
+}
+
+#root .aircraft-page .aircraft-card {
+  display: flex;
+  flex-direction: column;
+}
+
+#root .aircraft-page .aircraft-card-top {
+  min-height: 48px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--op-line);
+  margin-bottom: 15px;
+}
+
+#root .aircraft-page .aircraft-card-top > svg {
+  display: block;
+  width: 33px;
+  height: 33px;
+  padding: 6px;
+  border: 1px solid var(--op-line);
+  border-radius: 8px;
+  background: var(--op-active);
+}
+
+#root .aircraft-page .aircraft-test-panel {
+  border-top: 2px solid var(--op-accent);
+  background: var(--op-surface);
+}
+
+#root .aircraft-page .aircraft-configuration {
+  margin-bottom: 12px;
+}
+
+#root .aircraft-page .aircraft-card > .aircraft-action {
+  margin-top: auto;
+}
+
+#root
+  .aircraft-page
+  :is(
+    .aircraft-description,
+    .aircraft-heading p:last-child,
+    .aircraft-test-panel > p:not(.aircraft-eyebrow)
+  ) {
+  line-height: 1.6;
+}
+
+/* The competition replay keeps its own fixed dark theme for capture. */
+#root .aeris-demo {
+  --demo-border: #373746;
+  --demo-surface: #22222e;
+  --demo-cyan: #b8bcff;
+  --demo-action: #6671e2;
+  background: #171721;
+}
+
+#root .aeris-demo :is(.demo-card, .demo-map, .demo-controls) {
+  border-radius: 12px;
+  box-shadow: none;
+  min-width: 0;
+}
+
+#root .aeris-demo .demo-headline h1 {
+  color: #f2f6f8;
+  font-weight: 675;
+  letter-spacing: -0.025em;
+}
+
+#root
+  .aeris-demo
+  :is(.demo-headline p, .demo-mission dt, .demo-reply, .demo-caption) {
+  color: #aaaaba;
+}
+
+#root .aeris-demo .demo-chat {
+  background: #2b2b3b;
+  border: 1px solid #414154;
+  border-radius: 12px 12px 4px 12px;
+}
+
+#root
+  .aeris-demo
+  :is(.demo-view-switch, .demo-studio-angles, .demo-map-bottom) {
+  background: #222230eb;
+  border: 1px solid #63638180;
+  backdrop-filter: blur(18px) saturate(112%);
+  border-radius: 12px;
+}
+
+#root
+  .aeris-demo
+  :is(.demo-view-switch, .demo-studio-angles)
+  button[aria-pressed="true"] {
+  background: #3d4164;
+  color: #e9eaff;
+}
+
+#root .aeris-demo .demo-primary {
+  border-radius: 10px;
+  color: #fff;
+  background: var(--demo-action);
+}
+
+#root .aeris-demo .demo-events li {
+  opacity: 0.72;
+}
+
+#root .aeris-demo .demo-events li[data-active="true"] {
+  opacity: 1;
+}
+
+#root .aeris-demo .demo-events button {
+  min-height: 44px;
+  align-items: center;
+  font-size: 12px;
+}
+
+#root .aeris-demo .demo-controls nav {
+  flex-wrap: wrap;
+}
+
+#root .aeris-demo .demo-task-status {
+  border-left: 1px solid var(--demo-border);
+  padding-inline-start: 18px;
+}
+
+#root .aeris-demo .demo-play-actions .demo-transport-primary {
+  background: var(--demo-action);
+  border-color: var(--demo-action);
+  color: #fff;
+}
+
+#root .aeris-demo .demo-play-actions time,
+#root .aeris-demo .demo-events time {
+  font-family: var(--ds-mono, var(--mono));
+  font-variant-numeric: tabular-nums;
+}
+
+#root .aeris-demo .demo-play-actions time strong {
+  color: #efeffa;
+  font-weight: 650;
+}
+
+#root .aeris-demo .demo-controls nav button[data-current="true"] {
+  background: #323452;
+  color: var(--demo-cyan);
+}
+
+#root .aeris-demo .demo-play-actions button:not(.demo-transport-primary),
+#root .aeris-demo .demo-evidence-select select {
+  background: #292937;
+}
+
+@media (min-width: 1150px) {
+  #root .console-embedded:not(.focus-mode) .workspace:not(.no-instruments) {
+    grid-template-columns: minmax(0, 1fr) clamp(286px, 24%, 360px);
+  }
+
+  #root .aircraft-page .aircraft-layout {
+    grid-template-columns: minmax(0, 1fr) 285px;
+  }
+
+  #root .aircraft-page .aircraft-test-panel {
+    position: sticky;
+    top: calc(var(--p-top, 70px) + 18px);
+  }
+}
+
+@media (hover: hover) {
+  #root
+    .console-embedded
+    :is(.map-toolbar-actions button, .map-zoom .icon-button):hover,
+  #root .aircraft-page .aircraft-action:not(.primary):hover {
+    background: var(--op-active);
+    color: var(--op-accent);
+  }
+}
+
+@media (max-width: 760px) {
+  #root .console-embedded .heading-actions {
+    justify-content: flex-start;
+  }
+
+  #root .console-embedded .map-toolbar {
+    padding: 5px 6px;
+  }
+
+  #root .console-embedded .map-toolbar-actions {
+    gap: 2px;
+  }
+
+  #root
+    .console-embedded
+    .map-toolbar-actions
+    :is(.map-surface-toggle, .map-locate-button)
+    > span {
+    display: none;
+  }
+
+  #root
+    .console-embedded
+    .map-toolbar-actions
+    :is(
+      .map-surface-toggle,
+      .map-locate-button,
+      .icon-button,
+      .segmented button
+    ) {
+    justify-content: center;
+    padding-inline: 5px;
+  }
+
+  #root .console-embedded .map-toolbar-actions .live-map-toggle {
+    white-space: normal;
+  }
+
+  #root .console-embedded .map-panel {
+    height: auto;
+    min-height: 480px;
+  }
+
+  #root .console-embedded .map-zoom .icon-button {
+    width: 44px;
+  }
+
+  #root .aircraft-page .aircraft-card .aircraft-specs {
+    display: grid;
+    gap: 9px;
+  }
+
+  #root .aircraft-page .aircraft-specs > div {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+
+  #root .aircraft-page .aircraft-specs strong {
+    width: auto;
+    margin-left: auto;
+  }
+
+  #root .aeris-demo .demo-grid {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 650px) {
+  #root .aeris-demo .demo-task-status {
+    padding: 8px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--demo-border);
+  }
+
+  #root .aeris-demo .demo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #root .aeris-demo :is(.demo-map-top, .demo-studio-caption) {
+    flex-wrap: wrap;
+  }
+
+  #root .aeris-demo :is(.demo-view-switch, .demo-studio-angles) {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  #root .aeris-demo .demo-play-actions {
+    flex-wrap: wrap;
+  }
+
+  #root .aeris-demo .demo-alert {
+    top: 95px;
+    max-width: calc(100% - 28px);
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #root
+    .console-embedded
+    :is(
+      .map-toolbar-actions button,
+      .map-zoom .icon-button,
+      .heading-actions .button,
+      .telemetry-section-nav a
+    ) {
+    transition: none;
+  }
+}

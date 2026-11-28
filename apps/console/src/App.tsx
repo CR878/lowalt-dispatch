@@ -27,9 +27,11 @@ import {
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import {
@@ -60,6 +62,7 @@ import {
   Focus,
   Gauge,
   Globe2,
+  Grip,
   Layers3,
   LayoutDashboard,
   Link2,
@@ -78,6 +81,7 @@ import {
   Radar,
   Radio,
   RefreshCw,
+  RotateCcw,
   Route,
   Satellite,
   ScanLine,
@@ -121,6 +125,7 @@ import {
   type LngLat,
 } from "./geo";
 import "./enhancements.css";
+import "./weather-hud.css";
 import { Attitude, MarginChart, Sparkline } from "./Charts";
 import { demoPatch, TerrainModel } from "./terrain";
 import {
@@ -386,6 +391,60 @@ function WeatherHud({
   onShowWind: () => void;
 }) {
   const snapshot = state.snapshot;
+  const panel = useRef<HTMLElement>(null);
+  const toggleId = useId();
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
+
+  const clampPosition = useCallback((x: number, y: number) => {
+    const element = panel.current;
+    const stage = element?.parentElement;
+    const gutter = 10;
+    return {
+      x: Math.max(
+        gutter,
+        Math.min(
+          x,
+          (stage?.clientWidth ?? 0) - (element?.offsetWidth ?? 0) - gutter,
+        ),
+      ),
+      y: Math.max(
+        gutter,
+        Math.min(
+          y,
+          (stage?.clientHeight ?? 0) - (element?.offsetHeight ?? 0) - gutter,
+        ),
+      ),
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = panel.current;
+    const stage = element?.parentElement;
+    if (!element || !stage) return;
+    const observer = new ResizeObserver(() => {
+      if (!stage.clientWidth || !stage.clientHeight || !element.offsetWidth)
+        return;
+      setPosition((current) => {
+        if (!current) return current;
+        const next = clampPosition(current.x, current.y);
+        return next.x === current.x && next.y === current.y ? current : next;
+      });
+    });
+    observer.observe(element);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [clampPosition]);
+
+  function finishDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.id !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+  }
+
   const visibilityKm =
     snapshot?.visibilityM == null
       ? "—"
@@ -394,187 +453,272 @@ function WeatherHud({
   const loading = state.status === "loading";
   return (
     <section
-      className={`weather-hud glass ${open ? "" : "collapsed"} ${
+      ref={panel}
+      className={`weather-hud weather-hud-movable glass ${open ? "" : "collapsed"} ${
         state.status === "error" ? "has-error" : ""
       } ${loading ? "is-loading" : ""}`}
       aria-label="任务区公开气象"
+      data-position={position ? "moved" : "default"}
+      data-dragging={dragging || undefined}
+      style={position ? { left: position.x, top: position.y } : undefined}
     >
       <header className="weather-hud-head">
-        <span className="weather-hud-title">
-          <CloudSun size={13} /> 任务区气象 <small>公开数据</small>
-        </span>
+        <button
+          type="button"
+          className="weather-hud-grip"
+          aria-label="移动天气卡片"
+          title="拖动或用方向键移动，Home 键复位"
+          onPointerDown={(event) => {
+            if (!event.isPrimary || event.button !== 0) return;
+            const rect = panel.current?.getBoundingClientRect();
+            if (!rect) return;
+            drag.current = {
+              id: event.pointerId,
+              x: event.clientX - rect.left,
+              y: event.clientY - rect.top,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setDragging(true);
+          }}
+          onPointerMove={(event) => {
+            const offset = drag.current;
+            if (offset?.id !== event.pointerId) return;
+            const bounds =
+              panel.current?.parentElement?.getBoundingClientRect();
+            if (!bounds) return;
+            setPosition(
+              clampPosition(
+                event.clientX - bounds.left - offset.x,
+                event.clientY - bounds.top - offset.y,
+              ),
+            );
+          }}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onLostPointerCapture={finishDrag}
+          onKeyDown={(event) => {
+            const arrows: Record<string, [number, number]> = {
+              ArrowLeft: [-16, 0],
+              ArrowRight: [16, 0],
+              ArrowUp: [0, -16],
+              ArrowDown: [0, 16],
+            };
+            const delta = arrows[event.key];
+            const element = panel.current;
+            if (!element || (!delta && event.key !== "Home")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setPosition(
+              delta
+                ? clampPosition(
+                    element.offsetLeft + delta[0],
+                    element.offsetTop + delta[1],
+                  )
+                : null,
+            );
+          }}
+        >
+          <Grip size={15} aria-hidden="true" />
+          <span className="weather-hud-title">
+            <CloudSun size={16} aria-hidden="true" />{" "}
+            <span>
+              任务区气象<small>公开数据</small>
+            </span>
+          </span>
+        </button>
         <div className="weather-hud-actions">
           {loading && (
             <span className="weather-sync" aria-label="正在刷新天气">
               <RefreshCw size={11} />
             </span>
           )}
+          {position && (
+            <button
+              type="button"
+              className="weather-hud-reset"
+              onClick={() => {
+                setPosition(null);
+                panel.current
+                  ?.querySelector<HTMLButtonElement>(".weather-hud-grip")
+                  ?.focus();
+              }}
+              aria-label="将天气卡片移回右侧"
+              title="复位到地图右侧"
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+            </button>
+          )}
           <button
+            type="button"
+            className="weather-hud-toggle"
             onClick={onToggle}
             aria-label={open ? "折叠天气卡片" : "展开天气卡片"}
             aria-expanded={open}
+            aria-controls={toggleId}
           >
-            <ChevronDown size={13} />
+            <ChevronDown size={16} aria-hidden="true" />
           </button>
         </div>
       </header>
-      {open && (
-        <div className="weather-point" title={targetLabel}>
-          <span>{targetLabel}</span>
-          <small>
-            {target[1].toFixed(4)}°, {target[0].toFixed(4)}°
-          </small>
-        </div>
-      )}
-      {!open ? (
-        <div className="weather-hud-compact">
-          <Wind size={12} />
-          {metric(snapshot?.windSpeedMs)} m/s · {windLabel}
-          {state.status === "error" && (
-            <span className="weather-mini-error">数据不可用</span>
-          )}
-        </div>
-      ) : state.status === "error" && !snapshot ? (
-        <div className="weather-empty" role="status">
-          <TriangleAlert size={14} />
-          <span>天气数据不可用</span>
-          <button onClick={onRetry}>重试</button>
-        </div>
-      ) : (state.status === "loading" || state.status === "idle") &&
-        !snapshot ? (
-        <div className="weather-empty" role="status">
-          <RefreshCw size={14} />
-          <span>正在获取任务区气象…</span>
-        </div>
-      ) : (
-        <>
-          <div className="weather-hero">
-            <span
-              className="weather-wind-arrow"
-              style={{ transform: `rotate(${snapshot?.windDirDeg ?? 0}deg)` }}
-              aria-hidden="true"
-            >
-              <Wind size={16} />
-            </span>
-            <div className="weather-hero-main">
-              <strong>
-                {metric(snapshot?.windSpeedMs)}
-                <small>m/s</small>
-              </strong>
-              <span>
-                {windLabel} · 来向 {metric(snapshot?.windDirDeg, 0)}°
-              </span>
-            </div>
-            <div className="weather-temp">
-              <strong>
-                {metric(snapshot?.temperatureC)}
-                <small>°C</small>
-              </strong>
-              <span>{weatherCodeLabel(snapshot?.code ?? null)}</span>
-            </div>
+      <div className="weather-hud-body" id={toggleId}>
+        {open && (
+          <div className="weather-point" title={targetLabel}>
+            <span>{targetLabel}</span>
+            <small>
+              {target[1].toFixed(4)}°, {target[0].toFixed(4)}°
+            </small>
           </div>
-          <div className="weather-grid">
-            <div>
-              <span>
-                <Wind size={10} /> 阵风
-              </span>
-              <strong>
-                {metric(snapshot?.gustMs)}
-                <small>m/s</small>
-              </strong>
-            </div>
-            <div>
-              <span>
-                <Eye size={10} /> 能见度
-              </span>
-              <strong>
-                {visibilityKm}
-                <small>km</small>
-              </strong>
-            </div>
-            <div>
-              <span>
-                <Cloud size={10} /> 云量
-              </span>
-              <strong>
-                {metric(snapshot?.cloudPct, 0)}
-                <small>%</small>
-              </strong>
-            </div>
-            <div>
-              <span>
-                <Droplets size={10} /> 降水
-              </span>
-              <strong>
-                {metric(snapshot?.precipMm, 2)}
-                <small>mm</small>
-              </strong>
-            </div>
-          </div>
-          {state.status === "error" && (
-            <div className="weather-stale" role="status">
-              显示上次数据 · 刷新失败
-              <button onClick={onRetry} aria-label="重试天气数据">
-                <RefreshCw size={11} />
-              </button>
-            </div>
-          )}
-          <footer className="weather-hud-foot">
-            <span>Open-Meteo · 10 米模型风</span>
-            {snapshot && (
-              <time dateTime={snapshot.validAt}>
-                {weatherTime(snapshot.validAt)}
-              </time>
+        )}
+        {!open ? (
+          <div className="weather-hud-compact">
+            <Wind size={12} />
+            {metric(snapshot?.windSpeedMs)} m/s · {windLabel}
+            {state.status === "error" && (
+              <span className="weather-mini-error">数据不可用</span>
             )}
-          </footer>
-        </>
-      )}
-      {layer === "wind" && (
-        <div className="weather-layer-key">
-          <div className="weather-layer-heading">
-            <span>
-              <Wind size={11} /> 长三角 · 10 米模型风
-            </span>
-            {!windView && <button onClick={onShowWind}>查看区域</button>}
           </div>
-          {!windView ? (
-            <small>切到任务区域总览可看风场。</small>
-          ) : windError ? (
-            <span role="status">
-              {windError} <button onClick={onRetry}>重试</button>
-            </span>
-          ) : !wind ? (
-            <span role="status">正在加载区域风场…</span>
-          ) : (
-            <>
-              <div
-                className="weather-wind-scale"
-                style={{
-                  background: `linear-gradient(to right, ${WIND_COLORS.map((c, i) => `${c} ${[0, 20, 40, 70, 100][i]}%`).join(",")})`,
-                }}
-              />
-              <div className="weather-wind-ticks">
-                <span>0</span>
-                <span>2</span>
-                <span>4</span>
-                <span>7</span>
-                <span>10+ m/s</span>
+        ) : state.status === "error" && !snapshot ? (
+          <div className="weather-empty" role="status">
+            <TriangleAlert size={14} />
+            <span>天气数据不可用</span>
+            <button onClick={onRetry}>重试</button>
+          </div>
+        ) : (state.status === "loading" || state.status === "idle") &&
+          !snapshot ? (
+          <div className="weather-empty" role="status">
+            <RefreshCw size={14} />
+            <span>正在获取任务区气象…</span>
+          </div>
+        ) : (
+          <>
+            <div className="weather-hero">
+              <span
+                className="weather-wind-arrow"
+                style={{ transform: `rotate(${snapshot?.windDirDeg ?? 0}deg)` }}
+                aria-hidden="true"
+              >
+                <Wind size={16} />
+              </span>
+              <div className="weather-hero-main">
+                <strong>
+                  {metric(snapshot?.windSpeedMs)}
+                  <small>m/s</small>
+                </strong>
+                <span>
+                  {windLabel} · 来向 {metric(snapshot?.windDirDeg, 0)}°
+                </span>
               </div>
-              <small>CMA GRAPES · {weatherTime(wind.validAt)}</small>
-            </>
-          )}
-        </div>
-      )}
-      {layer === "radar" && (
-        <div className="weather-layer-key" role="status">
-          <div className="weather-layer-heading">
-            <span>
-              <Radar size={11} /> RainViewer 雷达回波
-            </span>
+              <div className="weather-temp">
+                <strong>
+                  {metric(snapshot?.temperatureC)}
+                  <small>°C</small>
+                </strong>
+                <span>{weatherCodeLabel(snapshot?.code ?? null)}</span>
+              </div>
+            </div>
+            <div className="weather-grid">
+              <div>
+                <span>
+                  <Wind size={10} /> 阵风
+                </span>
+                <strong>
+                  {metric(snapshot?.gustMs)}
+                  <small>m/s</small>
+                </strong>
+              </div>
+              <div>
+                <span>
+                  <Eye size={10} /> 能见度
+                </span>
+                <strong>
+                  {visibilityKm}
+                  <small>km</small>
+                </strong>
+              </div>
+              <div>
+                <span>
+                  <Cloud size={10} /> 云量
+                </span>
+                <strong>
+                  {metric(snapshot?.cloudPct, 0)}
+                  <small>%</small>
+                </strong>
+              </div>
+              <div>
+                <span>
+                  <Droplets size={10} /> 降水
+                </span>
+                <strong>
+                  {metric(snapshot?.precipMm, 2)}
+                  <small>mm</small>
+                </strong>
+              </div>
+            </div>
+            {state.status === "error" && (
+              <div className="weather-stale" role="status">
+                显示上次数据 · 刷新失败
+                <button onClick={onRetry} aria-label="重试天气数据">
+                  <RefreshCw size={11} />
+                </button>
+              </div>
+            )}
+            <footer className="weather-hud-foot">
+              <span>Open-Meteo · 10 米模型风</span>
+              {snapshot && (
+                <time dateTime={snapshot.validAt}>
+                  {weatherTime(snapshot.validAt)}
+                </time>
+              )}
+            </footer>
+          </>
+        )}
+        {layer === "wind" && (
+          <div className="weather-layer-key">
+            <div className="weather-layer-heading">
+              <span>
+                <Wind size={11} /> 长三角 · 10 米模型风
+              </span>
+              {!windView && <button onClick={onShowWind}>查看区域</button>}
+            </div>
+            {!windView ? (
+              <small>切到任务区域总览可看风场。</small>
+            ) : windError ? (
+              <span role="status">
+                {windError} <button onClick={onRetry}>重试</button>
+              </span>
+            ) : !wind ? (
+              <span role="status">正在加载区域风场…</span>
+            ) : (
+              <>
+                <div
+                  className="weather-wind-scale"
+                  style={{
+                    background: `linear-gradient(to right, ${WIND_COLORS.map((c, i) => `${c} ${[0, 20, 40, 70, 100][i]}%`).join(",")})`,
+                  }}
+                />
+                <div className="weather-wind-ticks">
+                  <span>0</span>
+                  <span>2</span>
+                  <span>4</span>
+                  <span>7</span>
+                  <span>10+ m/s</span>
+                </div>
+                <small>CMA GRAPES · {weatherTime(wind.validAt)}</small>
+              </>
+            )}
           </div>
-          <small>{radarLabel}</small>
-        </div>
-      )}
+        )}
+        {layer === "radar" && (
+          <div className="weather-layer-key" role="status">
+            <div className="weather-layer-heading">
+              <span>
+                <Radar size={11} /> RainViewer 雷达回波
+              </span>
+            </div>
+            <small>{radarLabel}</small>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -2083,6 +2227,7 @@ export default function App({
 
   return (
     <div
+      data-console-mode={liveMode ? "telemetry" : "airspace"}
       className={`app ${nav.enabled && nav.open ? "navigation-active" : ""} ${embedded ? "console-embedded" : ""} ${readOnly ? "console-readonly" : ""} ${focus ? "focus-mode" : ""} ${playing ? "" : "paused"} ${assistantOpen ? "assistant-open" : ""} ${motionReduced ? "motion-reduced" : ""} ${locationOpen ? "locating" : ""}`}
     >
       <header className="topbar">
@@ -2220,11 +2365,9 @@ export default function App({
         <div className="page-heading">
           <div>
             <div className="eyebrow">
-              <span /> MISSION CONTROL <ChevronRight size={11} /> WORKSPACE 01
+              <span /> {initialLive ? "运行监测" : "空域工作台"}
             </div>
-            <h1>
-              低空任务指挥台 <span>全域感知，从容决策。</span>
-            </h1>
+            <h1>{initialLive ? "设备与遥测" : "空域态势"}</h1>
           </div>
           <div className="heading-actions">
             <button
@@ -2254,6 +2397,15 @@ export default function App({
             >
               <Link2 size={15} /> 本地任务联调
             </button>
+            {liveMode && !focus && (
+              <a
+                className="button subtle telemetry-details-link"
+                href="#live-telemetry-details"
+              >
+                <Activity size={14} /> 遥测明细与趋势{" "}
+                <ArrowDownRight size={12} />
+              </a>
+            )}
           </div>
         </div>
 
@@ -2329,7 +2481,6 @@ export default function App({
                   </span>
                 </small>
               </div>
-              <ChevronDown size={14} />
             </div>
             <div className="summary-item">
               <span>
@@ -2424,13 +2575,6 @@ export default function App({
           </section>
         )}
 
-        {liveMode && !focus && (
-          <div className="telemetry-section-nav">
-            <a href="#live-telemetry-details">
-              <Activity size={13} /> 遥测明细与趋势 <ArrowDownRight size={12} />
-            </a>
-          </div>
-        )}
         <div
           className={`workspace ${panels.instruments && !focus && !planningContext ? "" : "no-instruments"} ${planningContext ? "real-planning" : ""}`}
         >

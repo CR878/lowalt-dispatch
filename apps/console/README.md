@@ -1,6 +1,12 @@
 # AERIS · 低空任务指挥台
 
-React / TypeScript / MapLibre / Three.js 企业版，支持日间、夜间与跟随系统。默认先进入日间产品首页，再通过登录、工作台与侧边栏导航访问任务、空域、设备和记录。地图按主题使用 CARTO Positron / Dark Matter 底图，保留卫星、地形、天气、仪表和调度助手；首页已预留后续3D模型动画区域。
+首页以低空配送航线规划为主题，展示 CR30 示例机型和应急配送场景。每次进入配送动画区，动画都从中心物资站装载起飞，按固定节奏播放至河东救援点交付。实拍视频进入视口后静音循环。
+
+实拍素材记录保留在此处。配送片段取自 [NASA 医疗航空专题](https://www.nasa.gov/centers-and-facilities/armstrong/advanced-air-mobility-for-healthcare/)，适用 [NASA 素材使用说明](https://www.nasa.gov/nasa-brand-center/images-and-media/)。航线踏勘片段取自 [美国土地管理局无人机训练记录](<https://commons.wikimedia.org/wiki/File:BLM_drone_training_above_Horning_Seed_Orchard_(35179078385).webm>)，属公有领域。
+
+开启减少动画设置后，首页显示 CR30 静态图、实拍视频封面和配送各阶段说明。运行 `npm test -- tests/ui-refinement.spec.ts` 可检查吸顶导航、滚动显现、窄屏布局以及加载和导出反馈。
+
+React / TypeScript / MapLibre / Three.js 企业版，支持日间、夜间与跟随系统。默认先进入产品首页，再通过登录、工作台与侧边栏导航访问任务、空域、设备和记录。地图按主题使用 CARTO Positron / Dark Matter 底图，保留卫星、地形、天气、仪表和调度助手。
 
 首页、登录页与工作区右上角的月亮/太阳按钮可即时切换外观；“账户与安全 → 界面外观”支持跟随系统。主题保存在当前浏览器并同步到同源标签页，切换不会重置任务输入、地图视角或地形数据。建议使用 Chrome / Edge 123+ 或支持 CSS `light-dark()` 的现代浏览器。
 

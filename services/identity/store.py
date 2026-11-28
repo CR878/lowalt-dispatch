@@ -92,6 +92,20 @@ class IdentityStore:
           CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, email TEXT, role TEXT, expires REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, started REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL NOT NULL, actor TEXT, action TEXT NOT NULL, detail TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS external_identities (
+            provider TEXT NOT NULL, app_id TEXT NOT NULL, subject TEXT NOT NULL, user_id TEXT NOT NULL,
+            PRIMARY KEY (provider, app_id, subject)
+          );
+          CREATE INDEX IF NOT EXISTS external_identity_user ON external_identities(user_id);
+          CREATE TABLE IF NOT EXISTS human_challenges (
+            token TEXT PRIMARY KEY, purpose TEXT NOT NULL, network TEXT NOT NULL,
+            answer TEXT NOT NULL, expires REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0
+          );
+          CREATE TABLE IF NOT EXISTS sms_challenges (
+            token TEXT PRIMARY KEY, network TEXT NOT NULL, subject TEXT NOT NULL,
+            sid TEXT, expires REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+            checking INTEGER NOT NULL DEFAULT 0
+          );
         """)
 
     def close(self):
@@ -104,20 +118,25 @@ class IdentityStore:
 
     def policy(self):
         with self.lock:
+            registration = os.getenv("AERIS_REGISTRATION", "open")
             return {
-                "setup_required": self.db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0,
-                "registration": os.getenv("AERIS_REGISTRATION", "invite")
-                if os.getenv("AERIS_REGISTRATION", "invite") in {"invite", "open", "closed"}
-                else "invite",
+                "setup_required": self.db.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None,
+                "registration": registration if registration in {"invite", "open", "closed"} else "closed",
                 "email_delivery": "local_outbox",
                 "workspace_name": "AERIS 团队工作区",
             }
 
-    @staticmethod
-    def public(row):
+    def sign_in_method(self, user_id: str) -> str:
+        row = self.db.execute(
+            "SELECT provider FROM external_identities WHERE user_id=? LIMIT 1", (user_id,)
+        ).fetchone()
+        return row["provider"] if row else "email"
+
+    def public(self, row):
         return {
             "id": row["id"],
             "email": row["email"],
+            "sign_in_method": self.sign_in_method(row["id"]),
             "name": row["name"],
             "role": row["role"],
             "role_name": ROLE_NAMES[row["role"]],
@@ -130,13 +149,17 @@ class IdentityStore:
     def rate(self, key: str, limit=8, window=900):
         with self.lock:
             now = time.time()
-            row = self.db.execute("SELECT * FROM attempts WHERE key=?", (key,)).fetchone()
-            if row and now - row["started"] < window:
-                if row["count"] >= limit:
-                    raise HTTPException(429, "尝试次数过多，请15分钟后重试")
-                self.db.execute("UPDATE attempts SET count=count+1 WHERE key=?", (key,))
-            else:
-                self.db.execute("INSERT OR REPLACE INTO attempts VALUES(?,1,?)", (key, now))
+            cutoff = now - window
+            accepted = self.db.execute(
+                "INSERT INTO attempts(key,count,started) VALUES(?,1,?) "
+                "ON CONFLICT(key) DO UPDATE SET "
+                "count=CASE WHEN started<=? THEN 1 ELSE count+1 END, "
+                "started=CASE WHEN started<=? THEN excluded.started ELSE started END "
+                "WHERE started<=? OR count<?",
+                (key, now, cutoff, cutoff, cutoff, limit),
+            ).rowcount
+            if not accepted:
+                raise HTTPException(429, "尝试次数过多，请稍后重试")
 
     def _token(self, kind, *, user_id=None, email=None, role=None, ttl=1800):
         value = secrets.token_urlsafe(32)
@@ -152,12 +175,10 @@ class IdentityStore:
         outbox = self.root / "outbox"
         outbox.mkdir(exist_ok=True)
         path = outbox / (secrets.token_hex(8) + ".json")
-        path.write_text(
-            json.dumps(
-                {"to": email, "kind": kind, "token": token, "created_at": time.time()}, ensure_ascii=False
-            ),
-            encoding="utf-8",
-        )
+        record = {"to": email, "kind": kind, "token": token, "created_at": time.time()}
+        if kind == "invite":
+            record["registration_path"] = f"/register?invite={token}"
+        path.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
 
     def create(self, email: str, name: str, password: str, *, setup=False, invite=""):
         hashed = password_hash(password)
@@ -179,11 +200,11 @@ class IdentityStore:
                         "SELECT * FROM tokens WHERE token=? AND kind='invite'", (token_hash(invite),)
                     ).fetchone()
                     if not row or row["expires"] <= time.time() or row["email"] != email:
-                        raise HTTPException(422, "邀请码无效、已使用、过期或与邮箱不一致")
+                        raise HTTPException(422, "邀请链接无效、已使用、已过期或与邮箱不一致")
                     role, verified = row["role"], True  # possession proves the invited mailbox/token
                     self.db.execute("DELETE FROM tokens WHERE token=?", (token_hash(invite),))
                 elif policy["registration"] != "open":
-                    raise HTTPException(403, "当前仅限邀请注册，请填写管理员发送的邀请码")
+                    raise HTTPException(403, "当前仅限邀请注册，请使用管理员发送的邀请链接")
                 user_id = secrets.token_hex(16)
                 self.db.execute(
                     "INSERT INTO users(id,email,name,password,role,verified,created) VALUES(?,?,?,?,?,?,?)",
@@ -208,6 +229,47 @@ class IdentityStore:
             "INSERT INTO sessions VALUES(?,?,?)", (token_hash(token), user_id, time.time() + 8 * 3600)
         )
         return token, self.public(self.db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone())
+
+    def external_login(self, provider: str, app_id: str, subject: str, name: str, mode: str):
+        """Issue a session for a provider-verified subject without matching existing email addresses."""
+        with self.lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                row = self.db.execute(
+                    "SELECT u.* FROM users u JOIN external_identities e ON u.id=e.user_id "
+                    "WHERE e.provider=? AND e.app_id=? AND e.subject=?",
+                    (provider, app_id, subject),
+                ).fetchone()
+                if row is None:
+                    if mode != "register":
+                        raise HTTPException(401, "account_missing")
+                    policy = self.policy()
+                    if policy["setup_required"] or policy["registration"] != "open":
+                        raise HTTPException(403, "registration_closed")
+                    user_id = secrets.token_hex(16)
+                    email = f"{user_id}@social.invalid"
+                    # No usable password or mailbox is assigned to a provider-only account.
+                    self.db.execute(
+                        "INSERT INTO users(id,email,name,password,role,created) VALUES(?,?,?,?,?,?)",
+                        (user_id, email, name.strip()[:60] or "AERIS 用户", "!", "observer", time.time()),
+                    )
+                    self.db.execute(
+                        "INSERT INTO external_identities VALUES(?,?,?,?)", (provider, app_id, subject, user_id)
+                    )
+                    self.audit(user_id, "user_registered", provider)
+                else:
+                    if not row["active"]:
+                        raise HTTPException(401, "disabled")
+                    if row["mfa"]:
+                        raise HTTPException(403, "mfa_required")
+                    user_id = row["id"]
+                self.audit(user_id, "login", provider)
+                result = self.new_session(user_id)
+                self.db.execute("COMMIT")
+                return result
+            except Exception:
+                self.db.execute("ROLLBACK")
+                raise
 
     def user(self, token: str):
         with self.lock:
@@ -259,6 +321,8 @@ class IdentityStore:
     def send_verification(self, user_id):
         with self.lock:
             row = self.db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+            if self.sign_in_method(user_id) != "email":
+                raise HTTPException(403, "此账号使用其他方式登录，没有可验证的邮箱")
             self.rate("verify_send:" + user_id, limit=3)
             if row["verified"]:
                 return

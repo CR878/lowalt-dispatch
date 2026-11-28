@@ -1,17 +1,40 @@
 import { test, expect } from "@playwright/test";
 import { authenticate } from "./fixtures";
 
-test("public landing establishes context, reserves the 3D slot and redirects protected pages", async ({
+test("public landing presents delivery planning and redirects protected pages", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "让每一次低空任务",
+    /为低空配送\s*规划每一程/,
   );
   await expect(page.locator('[data-model-slot="hero"]')).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: /CR30 四旋翼配送无人机/ }),
+  ).toBeVisible();
   await expect(page.locator(".p-hero-cta")).toHaveCount(1);
   await expect(
     page.getByRole("button", { name: "登录", exact: true }),
+  ).toBeVisible();
+  const shenzhen = page.getByRole("link", { name: "观看深圳三维演示" });
+  await expect(shenzhen).toHaveAttribute("href", "/console");
+  await page.getByRole("link", { name: "配送演示", exact: true }).click();
+  await expect(page).toHaveURL(/#delivery$/);
+  const delivery = page.getByRole("region", {
+    name: "穿过城区，把物资送到救援点。",
+  });
+  await expect(delivery.getByText("中心物资站", { exact: true })).toBeVisible();
+  await delivery.locator(".home-delivery-scene").scrollIntoViewIfNeeded();
+  await expect(delivery).toHaveAttribute("data-playback", "playing");
+  await expect(
+    delivery.getByRole("list", { name: "配送阶段" }).getByRole("listitem"),
+  ).toHaveCount(4);
+  await expect(delivery.getByRole("button", { name: "播放配送" })).toHaveCount(
+    0,
+  );
+  await delivery.getByText("查看任务场景说明").click();
+  await expect(
+    delivery.getByRole("link", { name: "观看竞赛演示" }),
   ).toBeVisible();
   await page.getByRole("tab", { name: /低空配送/ }).focus();
   await page.keyboard.press("ArrowRight");
@@ -106,6 +129,98 @@ test("login returns to the intended task, then actual M3 chain persists a result
     fullPage: true,
     animations: "disabled",
   });
+});
+
+test("registration uses a refreshed human challenge without an invitation field", async ({
+  page,
+  request,
+}) => {
+  await authenticate(request);
+  await page.route("**/api/auth/policy", (route) =>
+    route.fulfill({
+      json: {
+        setup_required: false,
+        registration: "open",
+        email_delivery: "local_outbox",
+        human_challenge_required: true,
+        sms_enabled: false,
+      },
+    }),
+  );
+  let challengeRequests = 0;
+  await page.route("**/api/auth/challenge?purpose=register", (route) => {
+    challengeRequests += 1;
+    return route.continue();
+  });
+  await page.goto("/register?next=%2Fhelp");
+  await expect(page.getByRole("heading", { name: "创建账户" })).toBeVisible();
+  await expect(page.getByLabel("邀请码")).toHaveCount(0);
+  await expect(page.locator(".p-auth-flow")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "图形验证码" })).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/,
+  );
+  await page.getByLabel("人机验证").fill("12345");
+  await page.getByRole("button", { name: "刷新图形验证码" }).click();
+  await expect(page.getByLabel("人机验证")).toBeEnabled();
+  await expect(page.getByLabel("人机验证")).toHaveValue("");
+  expect(challengeRequests).toBeGreaterThanOrEqual(2);
+  await expect(page.getByRole("button", { name: /微信/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /QQ/ })).toBeDisabled();
+  await page.getByRole("button", { name: "手机验证码" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "此工作区尚未启用短信验证。",
+  );
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL("/login?next=%2Fhelp");
+});
+
+test("phone login sends a normalized number and preserves the requested destination", async ({
+  page,
+  request,
+}) => {
+  await authenticate(request);
+  await page.route("**/api/auth/policy", (route) =>
+    route.fulfill({
+      json: {
+        setup_required: false,
+        registration: "open",
+        email_delivery: "local_outbox",
+        human_challenge_required: true,
+        sms_enabled: true,
+      },
+    }),
+  );
+  await page.route("**/api/auth/sms/send", (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      phone: "+8613800138000",
+      challenge_id: expect.any(String),
+      challenge_answer: "12345",
+    });
+    return route.fulfill({
+      json: { verification_id: "example", retry_after: 60, expires_in: 600 },
+    });
+  });
+  await page.route("**/api/auth/sms/verify", async (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      verification_id: "example",
+      code: "123456",
+    });
+    const response = await route.fetch({
+      url: new URL("/api/auth/login", route.request().url()).href,
+      postData: { email: "browser@example.com", password: "BrowserTest2026" },
+    });
+    await route.fulfill({ response });
+  });
+  await page.goto("/login?next=%2Fhelp");
+  await page.getByRole("button", { name: "手机验证码" }).click();
+  await page.getByLabel("手机号", { exact: true }).fill("138 0013 8000");
+  await page.getByLabel("人机验证").fill("12345");
+  await page.getByRole("button", { name: "获取短信验证码" }).click();
+  await expect(page.getByRole("button", { name: /秒后可重发/ })).toBeDisabled();
+  await page.getByLabel("短信验证码").fill("123456");
+  await page.getByRole("button", { name: "登录工作区" }).click();
+  await expect(page).toHaveURL("/help");
 });
 
 test("custom ENU planning calls task, snapshot and planner APIs and exports a version", async ({

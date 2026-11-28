@@ -1,0 +1,27 @@
+/* AERIS palette and type shared by the public site and the workspace. */
+:root {
+  --ds-canvas: light-dark(#f5f5f8, #171721);
+  --ds-surface: light-dark(#fff, #1e1e2a);
+  --ds-soft: light-dark(#eeeef4, #282839);
+  --ds-ink: light-dark(#232334, #f2f2f8);
+  --ds-muted: light-dark(#606175, #b8b8d0);
+  --ds-line: light-dark(#ddddea, #38384e);
+  --ds-glass: light-dark(#fafafeed, #1c1c29ed);
+  --ds-accent: light-dark(#424ec1, #b2baff);
+  --ds-action: light-dark(#4956d3, #aab0ff);
+  --ds-on-action: light-dark(#fff, #1b1e4d);
+  --ds-action-soft: light-dark(#e9eafa, #303151);
+  --ds-mono: "JetBrains Mono Variable", Consolas, monospace;
+  --ds-shadow: 0 14px 42px light-dark(#23234f0d, #07071033);
+  --ds-focus: light-dark(#4956d3, #aab0ff);
+}
+
+:root[data-theme] {
+  background: var(--ds-canvas);
+  color: var(--ds-ink);
+}
+
+:where(.aeris-home, .p-shell, .p-auth, .assistant-panel)
+  :is(a, button, input, select, textarea, summary):focus-visible {
+  outline-color: var(--ds-focus);
+}

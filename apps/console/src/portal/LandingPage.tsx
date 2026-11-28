@@ -1,69 +1,100 @@
-import { lazy, Suspense, useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import {
   Activity,
-  ArrowDown,
   ArrowRight,
-  Box,
   Check,
-  CheckCircle2,
   ChevronRight,
   Compass,
   Cpu,
   FileBarChart2,
-  Layers3,
-  Map,
-  MoveUpRight,
   Orbit,
+  Pause,
   Play,
   Radio,
   Route,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react";
 import type { User } from "./api";
 import { ThemeToggle } from "./Theme";
+import { useLandingMotion } from "../ui/useLandingMotion";
+import HomeDrone from "./HomeDrone";
+import { HomeDelivery } from "./HomeDelivery";
+import { LandingPhotoStories } from "./LandingPhotoStories";
+import { LandingFieldVideos } from "./LandingFieldVideos";
+import {
+  LandingCapabilityGraphic,
+  useLandingCapabilityEvidence,
+  type CapabilityKind,
+} from "./LandingCapabilityGraphic";
 import "./landing.css";
-
-const ShenzhenCityScene = lazy(() => import("../ShenzhenCityScene"));
+import "./landing-showcase.css";
 
 const capabilities = [
   {
     path: "/missions",
     title: "任务中心",
-    subtitle: "让复杂任务，有序发生。",
-    description: "从场景选择、参数审核到规划与执行回执，一条清晰的任务流。",
-    icon: Route,
-    tone: "blue",
-    number: "01",
+    description: "创建配送任务，核对规划参数并查看执行回执。",
+    kind: "task",
   },
   {
     path: "/airspace",
     title: "空域态势",
-    subtitle: "从全局，看到每个细节。",
     description: "真实地图、二维与三维视角，叠加天气、地形和航线信息。",
-    icon: Map,
-    tone: "teal",
-    number: "02",
+    kind: "airspace",
   },
   {
     path: "/fleet",
     title: "设备与遥测",
-    subtitle: "每一次变化，都有来源。",
     description: "汇集飞行参数与设备状态，清楚区分实时遥测、过期数据与演示。",
-    icon: Radio,
-    tone: "violet",
-    number: "03",
+    kind: "telemetry",
   },
   {
     path: "/analytics",
     title: "运行记录",
-    subtitle: "让每个决定，都可追溯。",
     description: "串联任务版本、工具调用、校验与回执，随时查看并导出完整记录。",
-    icon: FileBarChart2,
-    tone: "amber",
-    number: "04",
+    kind: "review",
   },
+] satisfies {
+  path: string;
+  title: string;
+  description: string;
+  kind: CapabilityKind;
+}[];
+
+// Each building uses a left offset, width, and height relative to its skyline layer.
+const skyline = [
+  [
+    [0, 10, 24],
+    [8, 6, 41],
+    [14, 8, 33],
+    [23, 6, 53],
+    [29, 8, 39],
+    [37, 6, 63],
+    [43, 10, 42],
+    [51, 9, 54],
+    [60, 5, 70],
+    [66, 10, 47],
+    [75, 7, 58],
+    [82, 8, 44],
+    [89, 7, 35],
+    [95, 6, 28],
+  ],
+  [
+    [5, 7, 20],
+    [12, 5, 34],
+    [19, 8, 28],
+    [27, 7, 48],
+    [35, 8, 29],
+    [43, 7, 62],
+    [50, 6, 48],
+    [57, 6, 87],
+    [65, 8, 40],
+    [74, 7, 72],
+    [82, 5, 56],
+    [88, 7, 33],
+    [95, 5, 22],
+  ],
 ];
 
 function SpatialCanvas({ variant = 0 }: { variant?: number }) {
@@ -300,6 +331,9 @@ export default function LandingPage({
   user: User | null;
 }) {
   const [scene, setScene] = useState(0);
+  const capabilityEvidence = useLandingCapabilityEvidence();
+  const [marqueePaused, setMarqueePaused] = useState(false);
+  const motionRoot = useLandingMotion();
   const destination = (path: string) =>
     go(user ? path : "/login?next=" + encodeURIComponent(path));
   const scenes = [
@@ -326,7 +360,10 @@ export default function LandingPage({
     },
   ];
   return (
-    <div className="aeris-home">
+    <div className="aeris-home" ref={motionRoot}>
+      <a className="l-skip-link" href="#delivery">
+        跳到配送演示
+      </a>
       <header className="l-header">
         <div className="l-header-inner">
           <a
@@ -343,9 +380,9 @@ export default function LandingPage({
             </strong>
           </a>
           <nav aria-label="产品导航">
+            <a href="#delivery">配送演示</a>
             <a href="#capabilities">产品能力</a>
-            <a href="#scenarios">应用场景</a>
-            <a href="#workflow">工作方式</a>
+            <a href="#field-videos">实拍视频</a>
             <button onClick={() => destination("/help")}>使用指南</button>
           </nav>
           <div className="l-account">
@@ -361,125 +398,72 @@ export default function LandingPage({
         </div>
       </header>
       <main>
-        <section className="l-hero">
-          <div className="l-hero-halo" />
-          <div className="l-hero-lines" aria-hidden="true">
-            <svg viewBox="0 0 1600 720" preserveAspectRatio="none">
-              <path d="M0 560C430 610 470 10 1600 110M0 630C520 700 580 50 1600 190M0 720C480 740 820 120 1600 270" />
-            </svg>
-          </div>
-          <div className="l-product-nav">
-            <span>
-              <Box size={15} />
-              AERIS PLATFORM
-            </span>
-            <div>
-              <span>本地工作区</span>
-              <i />
-              <span>任务全流程协同</span>
-            </div>
-          </div>
-          <div className="l-hero-inner">
-            <div className="l-hero-copy">
-              <div className="l-announcement">
-                <span>
-                  <Sparkles size={12} />
-                </span>
-                空间感知，让决策更进一步
-                <ChevronRight size={13} />
+        <section className="l-showcase" aria-labelledby="showcase-title">
+          <div className="l-showcase-texture" aria-hidden="true" />
+          <div className="l-showcase-inner">
+            <div className="l-showcase-copy">
+              <div className="l-showcase-identity">
+                <Route size={16} aria-hidden="true" /> 低空配送规划平台
               </div>
-              <p className="l-eyebrow">A CLEARER WAY TO FLY</p>
-              <h1>
-                让每一次低空任务，
-                <br />
-                <em>都有清晰的下一步。</em>
+              <h1 id="showcase-title">
+                为低空配送<span>规划每一程</span>
               </h1>
-              <p className="l-hero-description">
-                从空间感知，到任务决策。
-                <br />
-                在一个工作区，连接任务、空域与团队，
-                <br />
-                让每一次出发，都有依据可循。
+              <p>
+                综合载荷、机型与空域条件生成配送航线，逐段校验沿途的备降可达性。
               </p>
-              <div className="l-hero-actions">
+              <div className="l-showcase-actions">
+                <a className="l-showcase-primary" href="/console">
+                  观看深圳三维演示
+                  <ArrowRight size={16} aria-hidden="true" />
+                </a>
                 <button
-                  className="p-hero-cta l-primary"
+                  type="button"
+                  className="p-hero-cta l-showcase-secondary"
                   onClick={() => destination("/missions/new")}
                 >
-                  创建第一个任务
-                  <ArrowRight size={19} />
+                  创建配送任务 <ArrowRight size={16} aria-hidden="true" />
                 </button>
-                <a href="/console">
-                  <Orbit size={15} />
-                  进入深圳三维调度台
-                </a>
-                <a href="/demo">
-                  <Play size={14} />
-                  观看竞赛演示
-                </a>
-              </div>
-              <div className="l-hero-trust">
-                <span>
-                  <ShieldCheck size={14} />
-                  安全校验
-                </span>
-                <span>
-                  <Layers3 size={14} />
-                  清晰流程
-                </span>
-                <span>
-                  <FileBarChart2 size={14} />
-                  全程追溯
-                </span>
               </div>
             </div>
-            <div
-              className="l-hero-visual"
-              id="hero-model-slot"
-              data-model-slot="hero"
-              aria-label="深圳湾艺术三维。不是实测空域或实飞"
-            >
-              <Suspense fallback={<SpatialCanvas />}>
-                <ShenzhenCityScene variant="hero" />
-              </Suspense>
-              <div className="l-visual-tag l-tag-top">
-                <span className="l-tag-icon">
-                  <Route size={17} />
-                </span>
-                <div>
-                  <strong>任务与空间，同步连接</strong>
-                  <small>MISSION × SPATIAL INTELLIGENCE</small>
-                </div>
-                <CheckCircle2 size={15} />
+            <div className="l-showcase-visual">
+              <div className="l-showcase-light" aria-hidden="true" />
+              <div className="l-showcase-terrain" aria-hidden="true" />
+              <div className="l-showcase-city" aria-hidden="true">
+                {skyline.map((buildings, layer) => (
+                  <div className="l-showcase-skyline" key={layer}>
+                    {buildings.map(([left, width, height]) => (
+                      <span
+                        key={left}
+                        style={
+                          {
+                            "--city-left": `${left}%`,
+                            "--city-width": `${width}%`,
+                            "--city-height": `${height}%`,
+                          } as CSSProperties
+                        }
+                      />
+                    ))}
+                  </div>
+                ))}
               </div>
-              <div className="l-visual-tag l-tag-bottom">
-                <span className="l-tag-icon violet">
-                  <ShieldCheck size={18} />
-                </span>
-                <div>
-                  <strong>每一步决策，都有依据</strong>
-                  <small>规划 · 校验 · 回执 · 追溯</small>
-                </div>
+              <div className="l-showcase-wave" aria-hidden="true" />
+              <div
+                className="l-showcase-stage"
+                id="hero-model-slot"
+                data-model-slot="hero"
+              >
+                <HomeDrone />
               </div>
-              <div className="l-model-caption">
-                <span />
-                <span>深圳湾艺术场景 · 非测绘坐标，不是实飞</span>
-                <MoveUpRight size={13} />
+              <div className="l-showcase-meta">
+                <p>示例机型 · CR30</p>
               </div>
             </div>
-          </div>
-          <div className="l-hero-bottom">
-            <span>
-              <i />
-              DESIGNED FOR EVERY NEXT MOVE
-            </span>
-            <a href="#capabilities">
-              向下探索
-              <ArrowDown size={14} />
-            </a>
           </div>
         </section>
-        <div className="l-capability-strip">
+        <HomeDelivery />
+        <LandingFieldVideos />
+        <LandingPhotoStories />
+        <div className="l-capability-strip" data-reveal-item>
           <span>一条链路，连接完整决策。</span>
           {[
             { icon: Cpu, label: "任务 Agent" },
@@ -498,44 +482,36 @@ export default function LandingPage({
         <section className="l-section l-capabilities" id="capabilities">
           <div className="l-section-heading">
             <div>
-              <p className="l-eyebrow">ONE PLATFORM. EVERY PERSPECTIVE.</p>
-              <h2>每个关键环节，都在你的掌握之中。</h2>
-              <p>从第一次创建任务，到每一次结果复核，让协作始终保持清晰。</p>
+              <h2 data-reveal-item>从任务到回执</h2>
+              <p data-reveal-item="1">
+                从同一份冻结仿真记录看配送任务、规划与独立校验。
+              </p>
             </div>
-            <span>
-              为完整任务链路而设计
-              <MoveUpRight size={16} />
-            </span>
           </div>
           <div className="l-feature-grid">
-            {capabilities.map((c) => (
+            {capabilities.map((c, index) => (
               <a
                 key={c.path}
-                className={`l-feature-card l-tone-${c.tone}`}
+                className="l-feature-card"
+                data-reveal-item={index % 2 === 0 ? "0" : "1"}
                 href={c.path}
                 onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
                   destination(c.path);
                 }}
               >
-                <div className="l-feature-visual">
-                  <span className="l-feature-orbit" />
-                  <c.icon size={48} strokeWidth={1.1} />
-                  <span className="l-feature-index">{c.number} / AERIS</span>
-                  <div className="l-feature-lines">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                </div>
                 <div className="l-feature-text">
-                  <span>
+                  <h3>
                     {c.title}
-                    <ArrowRight size={17} />
-                  </span>
-                  <h3>{c.subtitle}</h3>
+                    <ArrowRight size={20} aria-hidden="true" />
+                  </h3>
                   <p>{c.description}</p>
                 </div>
+                <LandingCapabilityGraphic
+                  kind={c.kind}
+                  evidence={capabilityEvidence}
+                />
               </a>
             ))}
           </div>
@@ -544,15 +520,17 @@ export default function LandingPage({
           <div className="l-section">
             <div className="l-section-heading">
               <div>
-                <p className="l-eyebrow">BUILT AROUND YOUR SCENARIO</p>
-                <h2>以真实需求为起点，探索低空的更多可能。</h2>
-                <p>从公开地图与仿真场景开始，逐步验证你的业务流程。</p>
+                <h2 data-reveal-item>低空应用场景</h2>
+                <p data-reveal-item="1">
+                  选择配送、巡检或应急响应，查看对应的任务流程。
+                </p>
               </div>
             </div>
             <div
               className="l-scenario-tabs"
               role="tablist"
               aria-label="应用场景"
+              data-reveal-item="1"
             >
               {scenes.map((s, i) => (
                 <button
@@ -582,7 +560,6 @@ export default function LandingPage({
                 >
                   <s.icon size={17} />
                   {s.name}
-                  <span>0{i + 1}</span>
                 </button>
               ))}
             </div>
@@ -591,6 +568,7 @@ export default function LandingPage({
               id="scenario-content"
               role="tabpanel"
               aria-labelledby={"scenario-tab-" + scene}
+              data-reveal-item="2"
             >
               <div className="l-scenario-copy" key={scene}>
                 <span className="l-small-label">
@@ -598,14 +576,20 @@ export default function LandingPage({
                 </span>
                 <h3>{scenes[scene].title}</h3>
                 <p>{scenes[scene].text}</p>
-                <div className="l-scenario-tags">
-                  {scenes[scene].tags.map((t) => (
-                    <span key={t}>
-                      <Check size={13} />
-                      {t}
-                    </span>
-                  ))}
-                </div>
+                <details>
+                  <summary>
+                    <ChevronRight size={16} aria-hidden="true" />
+                    场景细节
+                  </summary>
+                  <div className="l-scenario-tags">
+                    {scenes[scene].tags.map((t) => (
+                      <span key={t}>
+                        <Check size={13} />
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                </details>
                 <button
                   onClick={() =>
                     destination(scene === 1 ? "/airspace" : "/missions/new")
@@ -616,7 +600,7 @@ export default function LandingPage({
                 </button>
                 <small>应用流程示意，当前执行采用本地合成联调。</small>
               </div>
-              <div className="l-scenario-art">
+              <div className="l-scenario-art" key={`art-${scene}`}>
                 <SpatialCanvas variant={scene} />
                 <span>
                   <i />
@@ -629,11 +613,9 @@ export default function LandingPage({
         <section className="l-section l-workflow" id="workflow">
           <div className="l-section-heading">
             <div>
-              <p className="l-eyebrow">CONFIDENCE, STEP BY STEP</p>
-              <h2>第一次使用，也能从容开始。</h2>
-              <p>一次只关注当前步骤，让下一步始终清晰可见。</p>
+              <h2 data-reveal-item>开始规划配送任务</h2>
             </div>
-            <button onClick={() => destination("/help")}>
+            <button data-reveal-item="1" onClick={() => destination("/help")}>
               打开新手指南
               <ArrowRight size={16} />
             </button>
@@ -661,8 +643,12 @@ export default function LandingPage({
                 step: "03",
                 tone: "violet",
               },
-            ].map((w) => (
-              <div className={"l-workflow-card l-tone-" + w.tone} key={w.step}>
+            ].map((w, index) => (
+              <div
+                className={"l-workflow-card l-tone-" + w.tone}
+                key={w.step}
+                data-reveal-item={index}
+              >
                 <div>
                   <span>{w.step}</span>
                   <w.icon size={22} />
@@ -673,14 +659,13 @@ export default function LandingPage({
             ))}
           </div>
         </section>
-        <section className="l-bottom-note">
+        <section className="l-bottom-note" data-reveal-item>
           <div>
             <span className="l-bottom-symbol">
               <Orbit size={45} strokeWidth={1} />
             </span>
             <div>
-              <p className="l-eyebrow">INTELLIGENCE, WITH CONFIDENCE</p>
-              <h2>把复杂留给系统，把从容留给团队。</h2>
+              <h2>团队工作区</h2>
               <p>本地部署起步，角色权限守护，任务证据随时可查。</p>
             </div>
           </div>
@@ -699,6 +684,47 @@ export default function LandingPage({
             </span>
           </div>
         </section>
+        <section
+          className="l-marquee"
+          aria-label="AERIS 核心能力"
+          data-paused={marqueePaused}
+        >
+          <div className="l-marquee-heading">
+            <span>从任务理解，到决策追溯</span>
+            <button
+              aria-label={marqueePaused ? "播放能力滚动" : "暂停能力滚动"}
+              aria-pressed={marqueePaused}
+              onClick={() => setMarqueePaused((value) => !value)}
+            >
+              {marqueePaused ? <Play size={14} /> : <Pause size={14} />}
+            </button>
+          </div>
+          <div className="l-marquee-window">
+            <div className="l-marquee-track">
+              {[0, 1].map((copy) => (
+                <div
+                  className="l-marquee-group"
+                  key={copy}
+                  aria-hidden={copy === 1 ? true : undefined}
+                >
+                  {[
+                    "任务理解",
+                    "空间感知",
+                    "航线规划",
+                    "独立校验",
+                    "执行回执",
+                    "决策追溯",
+                  ].map((label) => (
+                    <span key={label}>
+                      <Orbit size={20} />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
       </main>
       <footer className="l-footer">
         <a
@@ -714,6 +740,7 @@ export default function LandingPage({
         </a>
         <span>低空智能调度平台</span>
         <div>
+          <a href="/demo">竞赛演示</a>
           <button onClick={() => destination("/help")}>使用指南</button>
           <button onClick={() => go("/login")}>账户登录</button>
           <small>© 2026 AERIS · LOCAL WORKSPACE</small>

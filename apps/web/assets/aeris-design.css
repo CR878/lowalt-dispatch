@@ -1,0 +1,158 @@
+:root {
+  color-scheme: dark;
+  --bg: #171721;
+  --panel: #1e1e2a;
+  --line: #343447;
+  --line2: #454560;
+  --text: #dedeea;
+  --muted: #b7b7cc;
+  --faint: #9494ab;
+  --hi: #f5f5fa;
+  --accent: #aab0ff;
+  --accent-soft: #303151;
+  --hdr-h: 52px;
+  --kpi-h: 74px;
+  --sans: system-ui, "Microsoft YaHei", sans-serif;
+}
+body {
+  background: var(--bg);
+  font-family: var(--sans);
+}
+button {
+  font-family: inherit;
+}
+.hdr,
+.wsbar {
+  background: #1c1c29eb;
+  backdrop-filter: blur(18px);
+}
+.hdr {
+  padding-inline: 20px;
+}
+.hdr::after {
+  display: none;
+}
+.hdr-title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+.hdr-title b {
+  color: var(--accent);
+}
+.hdr-sub,
+.kpi-val,
+.ti-id,
+.chip {
+  font-family: var(--mono);
+}
+.sim-line,
+.chip,
+.badge-sim,
+.ti-status {
+  border-radius: 999px;
+}
+.ws-tab,
+.ws-btn,
+.ctl-btn {
+  border-radius: 8px;
+}
+.ws-tab.is-active,
+.ws-btn.is-active,
+.ctl-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--line2);
+}
+.ws-tab.is-active::after {
+  background: var(--accent);
+}
+#kpi-strip {
+  background: var(--panel);
+}
+.kpi {
+  padding: 9px 14px;
+  box-shadow: inset -1px 0 var(--line);
+}
+.kpi-label,
+.panel-title {
+  color: var(--hi);
+  font-size: 12px;
+  font-weight: 640;
+  letter-spacing: 0.015em;
+}
+.kpi-val .kv {
+  font-size: 23px;
+  font-weight: 570;
+}
+.panel-hd,
+.profile-hd {
+  background: #232331;
+}
+.panel:hover .panel-hd,
+.task-item:hover {
+  background: #28283b;
+}
+.panel-hd-r,
+.panel-ft {
+  color: var(--muted);
+}
+.task-item.is-selected {
+  background: var(--accent-soft);
+}
+.task-item.is-selected::before {
+  background: var(--accent);
+}
+.task-item,
+.list {
+  font-family: var(--sans);
+}
+.ti-title {
+  color: var(--text);
+}
+#toast {
+  border-radius: 14px;
+  background: #24243a;
+  border-color: var(--line2);
+}
+:is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (min-width: 1080px) {
+  .layout {
+    gap: 10px;
+    padding: 10px;
+    background: var(--bg);
+  }
+  .col {
+    gap: 8px;
+    background: var(--bg);
+  }
+  .col > .panel {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+  }
+  .panel-hd,
+  .profile-hd {
+    min-height: 34px;
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .hdr {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .hdr-title {
+    font-size: 12px;
+  }
+  .ws-tab {
+    min-height: 34px;
+  }
+  .kpi {
+    padding-inline: 7px;
+  }
+}

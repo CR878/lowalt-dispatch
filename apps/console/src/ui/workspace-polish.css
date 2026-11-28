@@ -1,0 +1,413 @@
+.p-shell {
+  --shell-ink: var(--ds-ink);
+  --shell-muted: var(--ds-muted);
+  --shell-accent: var(--ds-accent);
+  --shell-line: var(--ds-line);
+  --shell-quiet: var(--ds-soft);
+  --shell-glass: var(--ds-glass);
+}
+
+:root[data-theme] .p-shell {
+  color: var(--shell-ink);
+  background:
+    radial-gradient(
+        circle,
+        light-dark(#302c551f, #b1b4ff26) 0.8px,
+        transparent 0.9px
+      )
+      right 24px top 82px / 19px 19px no-repeat,
+    var(--ds-canvas);
+}
+
+.p-shell .p-shell-main {
+  background-image:
+    radial-gradient(
+      ellipse at 95% 4%,
+      light-dark(#b0acc72b, #55547932),
+      transparent 34%
+    ),
+    radial-gradient(
+      circle,
+      light-dark(#4b476b18, #a4a1d820) 0.75px,
+      transparent 1px
+    );
+  background-size:
+    auto,
+    22px 22px;
+}
+
+.p-shell .p-sidebar {
+  border-color: var(--shell-line);
+  background: var(--shell-glass);
+  box-shadow: none;
+  backdrop-filter: blur(20px) saturate(125%);
+}
+
+.p-shell .p-sidebar-brand {
+  border: 1px solid #39384d;
+  border-radius: 0 0 17px 17px;
+  color: #f3f2fb;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0 10px,
+      #9994d90f 10px 11px,
+      transparent 11px 18px
+    ),
+    #17171e;
+}
+.p-shell .p-sidebar-brand :is(.p-brand, .p-brand-mark) {
+  color: #f3f2fb;
+}
+.p-shell .p-sidebar-brand .p-brand-mark {
+  color: #b9beff;
+}
+.p-shell .p-sidebar-brand > .p-icon {
+  color: #c9c8dd;
+}
+.p-shell .p-sidebar-brand > .p-icon:hover {
+  color: #fff;
+  background: #ffffff16;
+}
+.p-shell .p-workspace-select {
+  border-color: var(--shell-line);
+  border-radius: 16px;
+  background: var(--ds-surface);
+  box-shadow: none;
+}
+.p-shell .p-workspace-icon {
+  color: var(--shell-accent);
+  border-color: var(--shell-line);
+  border-radius: 11px;
+  background: var(--shell-quiet);
+  box-shadow: none;
+}
+.p-shell .p-workspace-select strong {
+  color: var(--shell-ink);
+}
+.p-shell :is(.p-workspace-select small, .p-nav-group, .p-local-badge) {
+  color: var(--shell-muted);
+}
+.p-shell .p-nav-group {
+  font-size: 11px;
+  letter-spacing: 0.045em;
+}
+.p-shell .p-sidebar nav > button {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--shell-muted);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    box-shadow 0.25s,
+    border-color 0.2s;
+}
+.p-shell .p-sidebar nav > button > :is(svg, span) {
+  transition:
+    translate 0.42s var(--ui-spring),
+    scale 0.42s var(--ui-spring);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .p-shell:not(.p-collapsed) .p-sidebar nav > button:hover > :is(svg, span) {
+    translate: 5px 0;
+  }
+  .p-shell .p-sidebar nav > button:hover > svg {
+    scale: 1.12;
+  }
+}
+.p-shell .p-sidebar nav > button > svg,
+.p-shell .p-guide-link > svg {
+  stroke-width: 1.65;
+}
+.p-shell .p-sidebar nav > button:hover,
+.p-shell .p-guide-link:hover {
+  color: var(--shell-ink);
+  background: var(--ds-action-soft);
+  border-color: var(--ds-line);
+}
+:root[data-theme] .p-shell .p-sidebar nav > button.active {
+  color: #f0effa;
+  background: #21212e;
+  border-color: #424156;
+}
+.p-shell .p-sidebar nav > button.active > svg {
+  color: #c2c6ff;
+}
+.p-shell .p-sidebar nav > button.active > small {
+  background: #3c3c56;
+  color: #e0e1ff;
+}
+:root[data-theme] .p-shell .p-sidebar nav > button.active:hover {
+  background: #303047;
+}
+.p-shell .p-sidebar nav > button.active::before {
+  background: #b9beff;
+  left: 3px;
+}
+.p-shell.p-collapsed .p-sidebar nav > button.active::before {
+  left: 3px;
+}
+.p-shell .p-guide-link {
+  min-height: 44px;
+  color: var(--shell-muted);
+  border-radius: 12px;
+}
+.p-shell .p-sidebar nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 701px) {
+  .p-shell:not(.p-collapsed) {
+    --p-sidebar: clamp(198px, 21.5vw, 248px);
+  }
+  .p-shell:not(.p-collapsed) .p-sidebar {
+    padding-inline: 14px;
+  }
+  .p-shell:not(.p-collapsed) .p-sidebar-brand {
+    justify-content: space-between;
+    padding-inline: 7px;
+  }
+  .p-shell:not(.p-collapsed) .p-sidebar-brand .p-brand strong,
+  .p-shell:not(.p-collapsed)
+    .p-sidebar
+    :is(
+      .p-workspace-select > span:not(.p-workspace-icon),
+      .p-nav-group,
+      nav > button > span,
+      nav > button > small,
+      .p-guide-link > span,
+      .p-guide-link > svg:last-child
+    ) {
+    display: block;
+  }
+  .p-shell:not(.p-collapsed)
+    .p-sidebar
+    :is(.p-workspace-select, .p-local-badge, .p-guide-link, nav > button) {
+    display: flex;
+    justify-content: flex-start;
+  }
+  .p-shell:not(.p-collapsed) .p-sidebar-brand > .p-icon {
+    display: grid;
+  }
+  .p-shell:not(.p-collapsed) .p-sidebar nav > button {
+    padding-inline: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-shell .p-sidebar nav > button > :is(svg, span) {
+    transition: none;
+  }
+}
+.p-shell .p-sidebar-bottom {
+  flex-shrink: 0;
+}
+.p-shell .p-local-badge {
+  border-color: var(--shell-line);
+}
+
+:root[data-theme] .p-shell .p-app-header {
+  background: var(--shell-glass);
+  border-color: var(--shell-line);
+  box-shadow: none;
+  backdrop-filter: blur(22px) saturate(130%);
+}
+.p-shell .p-context {
+  color: var(--shell-muted);
+}
+.p-shell .p-context strong {
+  color: var(--shell-ink);
+  font-weight: 650;
+}
+.p-shell .p-context-dot {
+  background: var(--shell-accent);
+}
+.p-shell .p-global-search {
+  min-height: 44px;
+  border: 1px solid var(--shell-line);
+  border-radius: 13px;
+  color: var(--shell-muted);
+  background: var(--shell-quiet);
+}
+.p-shell .p-global-search:hover {
+  color: var(--shell-ink);
+  border-color: var(--ds-accent);
+}
+.p-shell .p-account-button > span {
+  color: var(--shell-accent);
+  background: var(--shell-quiet);
+  border-color: var(--shell-line);
+}
+.p-shell .p-account-button strong {
+  color: var(--shell-ink);
+}
+.p-shell .p-account-button small {
+  color: var(--shell-muted);
+}
+.p-shell :is(.p-popover, .p-notifications),
+:root[data-theme] .p-modal-backdrop .p-command {
+  border-color: var(--shell-line, light-dark(#dce5e7, #31414b));
+  border-radius: 20px;
+  background: var(--ds-glass);
+  backdrop-filter: blur(20px) saturate(130%);
+  box-shadow: var(--ds-shadow);
+}
+.p-shell .p-popover button {
+  min-height: 44px;
+}
+.p-modal-backdrop {
+  backdrop-filter: blur(5px);
+}
+
+.p-shell .p-content:not(.p-console-content) {
+  padding-top: clamp(23px, 3.4vw, 47px);
+}
+.p-shell .p-breadcrumb {
+  color: var(--shell-muted);
+}
+.p-shell .p-breadcrumb button {
+  min-height: 28px;
+  color: var(--shell-muted);
+}
+.p-shell .p-breadcrumb > span {
+  color: var(--shell-ink);
+  font-weight: 560;
+}
+.p-shell .p-page-title {
+  margin-bottom: clamp(26px, 3.1vw, 43px);
+}
+.p-shell .p-page-title h1 {
+  color: var(--shell-ink);
+  font-size: clamp(28px, 3vw, 43px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.p-shell .p-page-title p:not(.p-kicker) {
+  margin-top: 9px;
+  color: var(--shell-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.p-shell .p-page-title .p-kicker {
+  color: var(--shell-muted) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.11em;
+}
+.p-shell .p-page-symbol {
+  border-radius: 16px;
+  color: var(--shell-accent);
+  border-color: var(--shell-line);
+  background: var(--shell-quiet);
+  box-shadow: none;
+}
+.p-shell .p-page-title > .p-button {
+  min-height: 44px;
+}
+.p-shell .p-app-footer {
+  color: var(--shell-muted);
+  border-color: var(--shell-line);
+}
+
+/* The assistant is rendered beside the shell on portal routes. */
+:root[data-theme] .assistant-panel.open {
+  --assistant-ink: var(--ds-ink);
+  --assistant-muted: var(--ds-muted);
+  --assistant-line: var(--ds-line);
+  --assistant-quiet: var(--ds-soft);
+  color: var(--assistant-ink);
+  background: var(--ds-glass);
+  border-color: var(--assistant-line);
+  border-radius: 22px;
+  box-shadow: var(--ds-shadow);
+  backdrop-filter: blur(20px) saturate(130%);
+}
+.assistant-panel.open .assistant-heading {
+  border-color: var(--assistant-line);
+}
+.assistant-panel.open .assistant-heading h2 {
+  color: var(--assistant-ink);
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.assistant-panel.open
+  :is(.assistant-brand-icon, .assistant-connection, .assistant-composer) {
+  background: var(--assistant-quiet);
+  border-color: var(--assistant-line);
+}
+.assistant-panel.open .assistant-connection {
+  padding-block: 2px;
+  color: var(--assistant-muted);
+  font-size: 11px;
+}
+.assistant-panel.open .assistant-connection.offline {
+  color: light-dark(#865a37, #edc492);
+}
+.assistant-panel.open .assistant-connection > button {
+  display: grid;
+  place-items: center;
+}
+.assistant-panel.open .assistant-message.user .assistant-message-text {
+  background: var(--assistant-quiet);
+  border-color: var(--assistant-line);
+  border-radius: 15px 15px 4px 15px;
+}
+.assistant-panel.open
+  :is(
+    .assistant-message .assistant-message-text,
+    .assistant-composer textarea
+  ) {
+  color: var(--assistant-ink);
+  font-size: 13px;
+}
+.assistant-panel.open .assistant-composer-wrap {
+  background: transparent;
+  border-color: var(--assistant-line);
+}
+.assistant-panel.open .assistant-composer {
+  border-radius: 15px;
+}
+.assistant-panel.open .assistant-composer button[aria-label] {
+  border-radius: 12px;
+}
+
+.assistant-panel.open .assistant-composer button[aria-label]:not(:disabled) {
+  color: var(--ds-on-action);
+  background: var(--ds-action);
+  border-color: transparent;
+}
+
+.p-shell .p-nav-group,
+.p-shell .p-page-title .p-kicker,
+.p-shell .p-context-dot + strong {
+  font-family: var(--ds-mono);
+}
+
+@media (max-width: 700px) {
+  .p-shell .p-context {
+    display: none;
+  }
+  .p-shell .p-global-search {
+    display: grid;
+    place-items: center;
+    width: 44px;
+  }
+  .p-shell .p-header-tools {
+    flex: 0;
+    gap: 5px;
+  }
+  .p-shell .p-page-title h1 {
+    font-size: clamp(26px, 6.7vw, 34px);
+  }
+  .p-shell .p-page-title p:not(.p-kicker) {
+    font-size: 13px;
+  }
+  .p-shell .p-page-symbol {
+    border-radius: 12px;
+  }
+}
