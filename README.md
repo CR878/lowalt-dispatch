@@ -25,6 +25,7 @@ v0.1 —— 骨架 + 一条能跑通的评测管道。
 - `eval/` —— 评测 harness，一条命令跑 20 场景 × 3 种子 × 3 算法，产出带溯源 meta 的 CSV
 - `tests/` + `services/assistant/tests/` —— 公共契约、规划校验、M3/M4与助手集成测试；本机全量 **313 passed / 4 skipped**（2026-11-15 实跑，317 项收集）；定向回归与浏览器测试的历史记录见事实文档
 - [`apps/console/`](apps/console/README.md) —— AERIS React/MapLibre 控制台：真实底图与选点、2D/3D、M4/PX4 SITL 实时遥测或演示回放、地形版本变化、事件流、候选方案和调度助手
+- [`apps/harmony/`](apps/harmony/README.md) —— 鸿蒙 NEXT / ArkTS 手机端：五个原生核心模块、任务审核、实时遥测快照与完整 Web 控制台入口；源码工程，尚待 DevEco 编译与真机验证
 - [`services/assistant/`](services/assistant/README.md) —— 控制台本地工具服务、MaaS 工具调用适配与地点搜索；默认规则演示，不下发飞控
 - [`services/api/`](services/api/README.md) —— 两条本地 HTTP：助手上的合成任务入口（确认 → 真实 M3/M2/独立校验 → M4 FakeExecutor → ACK/状态回传，支持直连及真实本机 MQTT Broker；不控制 PX4），以及独立进程 `python -m services.api` 的任务 / 场景 / 规划接口（默认仍是几何基线）
 - [`apps/web-3d/`](apps/web-3d/README.md) —— 三维 / 视觉前端，阶段 0–1（工程骨架、ENU 换算、机体比例骨架）。与 `apps/web/` 静态页、`apps/console/` 控制台分开，token 和后端接线未做
@@ -133,6 +134,7 @@ edge/            边缘执行端：去重/过期/ACK/遥测/重启恢复（控�
 apps/web/        原有静态战术页面（保留队友实现）
 apps/web-3d/     三维/视觉前端（阶段 0–1）。见 apps/web-3d/README.md
 apps/console/    AERIS React + MapLibre/Three.js 独立演示台
+apps/harmony/    鸿蒙 NEXT / ArkTS 原生手机工程（API 12，尚待真机验证）
 ops/             Compose 拓扑（含断连演示用的双网络）
 docs/            接口契约、功能树、关键接口、M3/M4 记录
 results/         评测产物；真实结果在冻结时提交，mock 永不入库
