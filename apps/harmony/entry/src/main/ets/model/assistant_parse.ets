@@ -25,7 +25,9 @@ import type {
   Clarification,
   ClarificationQuestion,
   DocumentExcerpt,
+  GeoPlace,
   MetricItem,
+  PlaceSearchResult,
   Presentation,
   PresentationBlock,
   PreviewRoute,
@@ -541,4 +543,33 @@ export function parseAssistantNdjson(text: string, onPacket: (packet: AssistantP
     throw new ParseError('连接结束，但没有收到完整助手结果');
   }
   return result;
+}
+
+
+export function parsePlaceSearch(raw: JsonValue): PlaceSearchResult {
+  const obj = asObject(raw, 'places.search');
+  if (reqString(obj, 'crs', 'places.search') !== 'EPSG:4326') {
+    throw new ParseError('地点搜索没有使用 WGS84 / EPSG:4326');
+  }
+  const rows = objectList(obj['places'], 'places.search.places');
+  if (rows.length > 5) {
+    throw new ParseError('地点搜索结果超过协议上限');
+  }
+  const places: GeoPlace[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    places.push({
+      name: reqString(rows[i], 'name', 'places.search.place'),
+      address: optionalText(rows[i], 'address'),
+      point: parsePoint(rows[i]['point'], 'places.search.point', true),
+      source: optionalText(rows[i], 'source'),
+      capturedAt: optionalText(rows[i], 'capturedAt')
+    });
+  }
+  return {
+    places: places,
+    source: optionalText(obj, 'source'),
+    crs: 'EPSG:4326',
+    unavailable: optionalBool(obj, 'unavailable'),
+    note: optionalText(obj, 'note')
+  };
 }

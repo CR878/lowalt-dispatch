@@ -293,3 +293,20 @@ export function toolLabel(name: string): string {
   const value = labels[name];
   return value === undefined ? '工具调用' : value;
 }
+
+
+export interface GeoPlace {
+  name: string;
+  address: string;
+  point: number[];
+  source: string;
+  capturedAt: string;
+}
+
+export interface PlaceSearchResult {
+  places: GeoPlace[];
+  source: string;
+  crs: string;
+  unavailable: boolean;
+  note: string;
+}
