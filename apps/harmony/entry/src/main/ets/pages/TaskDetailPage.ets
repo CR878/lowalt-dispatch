@@ -28,7 +28,7 @@ struct TaskDetailPage {
   @State snapshotNote: string = '';
   @State routes: RouteRecord[] = [];
   @State selectedRouteId: string = '';
-  @State margin: MarginView | null = null;
+  @State marginView: MarginView | null = null;
   @State errorText: string = '';
   @State busy: boolean = false;
 
@@ -70,7 +70,7 @@ struct TaskDetailPage {
         this.loadMargin(this.selectedRouteId);
       } else {
         this.selectedRouteId = '';
-        this.margin = null;
+        this.marginView = null;
       }
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('航线列表', err);
@@ -79,7 +79,7 @@ struct TaskDetailPage {
 
   private loadMargin(routeId: string): void {
     Repository.get().getMargin(this.taskId, routeId).then((margin: MarginView) => {
-      this.margin = margin;
+      this.marginView = margin;
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('备降余量', err);
     });
@@ -124,7 +124,7 @@ struct TaskDetailPage {
             this.taskCard()
             this.snapshotCard()
             this.routeCard()
-            this.marginCard()
+            this.marginViewCard()
             Button(this.busy ? '规划中…' : '重新规划')
               .width('100%')
               .margin({ top: 12 })
@@ -300,34 +300,34 @@ struct TaskDetailPage {
   }
 
   @Builder
-  marginCard() {
+  marginViewCard() {
     Column() {
       Text('备降余量')
         .fontSize(16)
         .fontWeight(FontWeight.Medium)
-      if (this.margin === null) {
+      if (this.marginView === null) {
         Text('选择一条航线后显示。没有航线时这里是空的。')
           .fontSize(13)
           .fontColor('#5C6B66')
           .margin({ top: 6 })
       } else {
-        Text('status：' + this.margin.status)
+        Text('status：' + this.marginView.status)
           .fontSize(15)
-          .fontColor(this.margin.status === 'available' ? '#0B6E4F' : '#B54708')
+          .fontColor(this.marginView.status === 'available' ? '#0B6E4F' : '#B54708')
           .margin({ top: 6 })
-        Text(this.margin.detail)
+        Text(this.marginView.detail)
           .fontSize(13)
           .margin({ top: 4 })
-        Text('min_margin_wh：' + showNumber(this.margin.min_margin_wh))
+        Text('min_margin_wh：' + showNumber(this.marginView.min_margin_wh))
           .fontSize(13)
           .margin({ top: 6 })
-        Text('negative_sample_count：' + showNumber(this.margin.negative_sample_count))
+        Text('negative_sample_count：' + showNumber(this.marginView.negative_sample_count))
           .fontSize(13)
           .margin({ top: 2 })
-        Text('is_feasible：' + showBool(this.margin.is_feasible))
+        Text('is_feasible：' + showBool(this.marginView.is_feasible))
           .fontSize(13)
           .margin({ top: 2 })
-        if (this.margin.status === 'unavailable') {
+        if (this.marginView.status === 'unavailable') {
           Text('不可用时这三个值保持 null，页面不会写成 0。')
             .fontSize(12)
             .fontColor('#7A4E00')
