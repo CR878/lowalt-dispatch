@@ -100,9 +100,14 @@ if (tsc.status !== 0) {
   process.exit(tsc.status ?? 1);
 }
 
-const test = spawnSync(process.execPath, ['--experimental-strip-types', 'test/mock_parse.test.ts'], {
-  cwd: harmony,
-  stdio: 'inherit',
-  env: process.env,
-});
-process.exit(test.status ?? 1);
+for (const testFile of ['test/mock_parse.test.ts', 'test/assistant_parse.test.ts']) {
+  const test = spawnSync(process.execPath, ['--experimental-strip-types', testFile], {
+    cwd: harmony,
+    stdio: 'inherit',
+    env: process.env,
+  });
+  if (test.status !== 0) {
+    process.exit(test.status ?? 1);
+  }
+}
+process.exit(0);

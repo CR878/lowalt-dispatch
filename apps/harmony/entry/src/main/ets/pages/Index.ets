@@ -109,8 +109,12 @@ struct Index {
       router.pushUrl({ url: 'pages/SettingsPage' });
       return;
     }
+    if (entryKey === 'agent') {
+      router.pushUrl({ url: 'pages/AgentPage' });
+      return;
+    }
     if (entryKey === 'intakes') {
-      this.showInfo('工单进度 · 不可用', '本期没有新增页面或后端请求。后续新页将对接 /api/assistant/intakes；未登录时标记「不可用」。');
+      router.pushUrl({ url: 'pages/AgentPage' });
       return;
     }
     if (entryKey === 'environment') {
@@ -314,7 +318,7 @@ struct Index {
               }
               .width('100%')
               Row({ space: 12 }) {
-                this.capsule('工单进度', '后续对接工单接口', '不可用', 'intakes', 'unavailable')
+                this.capsule('调度助手', '多轮工具 · 任务工单', '进入', 'agent', 'normal')
                 this.capsule('环境状态', '后续提供只读摘要', '不可用', 'environment', 'unavailable')
               }
               .width('100%')

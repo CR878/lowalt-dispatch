@@ -427,7 +427,6 @@ struct MapPage {
       this.pickedX = Math.round(x * 10) / 10;
       this.pickedY = Math.round(y * 10) / 10;
       this.hasPick = true;
-      MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
       this.detailText = (this.pickTarget === 'origin' ? '起点' : '终点') + '选点：E ' + String(this.pickedX) +
         ' m / N ' + String(this.pickedY) + ' m。确认后仅回填任务表单。';
       this.redraw();
@@ -640,6 +639,7 @@ struct MapPage {
               .backgroundColor('#0B6E4F')
               .enabled(this.hasPick)
               .onClick(() => {
+                MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
                 router.back();
               })
           }

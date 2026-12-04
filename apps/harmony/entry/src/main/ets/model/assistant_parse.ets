@@ -37,6 +37,18 @@ import type {
   ToolTrace
 } from './assistant_types';
 
+interface PreviewRoutePayload {
+  status: string;
+  route_id: JsonValue;
+  draft_digest: JsonValue;
+  waypoints: JsonValue;
+  length_m: JsonValue;
+  waypoint_count: number;
+  source: JsonValue;
+  assumptions: JsonValue;
+  dispatch_enabled: boolean;
+}
+
 function optionalObject(value: JsonValue): JsonObject | null {
   if (value === undefined || value === null) {
     return null;
@@ -397,7 +409,7 @@ function parsePresentation(raw: JsonValue): Presentation | null {
       } else if (block.type === 'timeline') {
         parseTimeline(obj, block);
       } else if (block.type === 'route') {
-        const routeObject: JsonObject = {
+        const routeObject: PreviewRoutePayload = {
           status: 'geometry_only',
           route_id: obj['route_id'],
           draft_digest: obj['draft_digest'],

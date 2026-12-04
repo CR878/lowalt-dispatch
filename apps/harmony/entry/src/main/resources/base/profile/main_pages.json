@@ -5,6 +5,7 @@
     "pages/TaskCreatePage",
     "pages/TaskDetailPage",
     "pages/MapPage",
+    "pages/AgentPage",
     "pages/AlertsPage",
     "pages/SettingsPage"
   ]

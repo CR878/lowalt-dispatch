@@ -174,15 +174,8 @@ export class AssistantClient {
           request.destroy();
         }
       });
-      request.on('error', (err: BusinessError) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        this.streamRequest = null;
-        request.destroy();
-        reject(this.asError(err as Object));
-      });
+      // HttpRequest.on() 仅声明 headersReceive/dataReceive/dataEnd 等事件，没有 'error' 事件；
+      // 网络错误由 requestInStream 回调、readTimeout 与上层取消逻辑兜底。
       const options: http.HttpRequestOptions = {
         method: http.RequestMethod.POST,
         header: { 'Content-Type': 'application/json', 'X-Aeris-Request': '1' },

@@ -274,24 +274,23 @@ export interface TurnRequest {
 }
 
 export function toolLabel(name: string): string {
-  const labels: Record<string, string> = {
-    search_project_docs: '检索项目文档',
-    get_flight_status: '读取遥测快照',
-    get_task_status: '查询当前联调任务',
-    list_events: '查询页面事件',
-    list_places: '查询登记地点',
-    update_task_draft: '整理任务参数',
-    plan_task_preview: '计算几何路线',
-    inspect_terrain_risk: '检查变化影响',
-    get_capabilities: '检查接入能力',
-    resolve_real_place: '解析地点坐标',
-    get_weather_forecast: '读取时段天气预报',
-    get_airspace_zones: '列出草稿限制区',
-    create_task_intake: '确认/生成任务工单',
-    get_intake_overview: '汇总工单图表数据'
-  };
-  const value = labels[name];
-  return value === undefined ? '工具调用' : value;
+  switch (name) {
+    case 'search_project_docs': return '检索项目文档';
+    case 'get_flight_status': return '读取遥测快照';
+    case 'get_task_status': return '查询当前联调任务';
+    case 'list_events': return '查询页面事件';
+    case 'list_places': return '查询登记地点';
+    case 'update_task_draft': return '整理任务参数';
+    case 'plan_task_preview': return '计算几何路线';
+    case 'inspect_terrain_risk': return '检查变化影响';
+    case 'get_capabilities': return '检查接入能力';
+    case 'resolve_real_place': return '解析地点坐标';
+    case 'get_weather_forecast': return '读取时段天气预报';
+    case 'get_airspace_zones': return '列出草稿限制区';
+    case 'create_task_intake': return '确认/生成任务工单';
+    case 'get_intake_overview': return '汇总工单图表数据';
+    default: return '工具调用';
+  }
 }
 
 
