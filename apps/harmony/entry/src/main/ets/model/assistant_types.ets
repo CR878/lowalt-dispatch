@@ -101,10 +101,16 @@ export interface PreviewRoute {
   dispatch_enabled: boolean;
 }
 
+export interface RiskSegment {
+  segment: number;
+  distance_m: number[];
+}
+
 export interface RiskResult {
   status: string;
   focus_point: number[] | null;
   remaining_segment_count: number | null;
+  affected_segments: RiskSegment[];
   terrain_revision: number | null;
   limitation: string;
   source: string;

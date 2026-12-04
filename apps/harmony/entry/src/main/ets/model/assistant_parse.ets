@@ -32,6 +32,7 @@ import type {
   PresentationBlock,
   PreviewRoute,
   RiskResult,
+  RiskSegment,
   TaskStatus,
   TimelineItem,
   ToolTrace
@@ -174,10 +175,28 @@ function parseRisk(raw: JsonValue): RiskResult | null {
     return null;
   }
   const focus = obj['focus_point'];
+  const affected: RiskSegment[] = [];
+  const rawSegments = obj['affected_segments'];
+  if (rawSegments !== undefined && rawSegments !== null) {
+    const rows = objectList(rawSegments, 'risk.affected_segments');
+    for (let i = 0; i < rows.length; i++) {
+      const distances = rows[i]['distance_m'];
+      if (!Array.isArray(distances) || distances.length !== 2 ||
+        typeof distances[0] !== 'number' || typeof distances[1] !== 'number' ||
+        !Number.isFinite(distances[0]) || !Number.isFinite(distances[1])) {
+        throw new ParseError('风险航段距离格式不合法');
+      }
+      affected.push({
+        segment: reqNumber(rows[i], 'segment', 'risk.affected_segments'),
+        distance_m: [distances[0], distances[1]]
+      });
+    }
+  }
   return {
     status: reqString(obj, 'status', 'risk'),
     focus_point: focus === undefined || focus === null ? null : parsePoint(focus, 'risk.focus_point', false),
     remaining_segment_count: nullNumber(obj, 'remaining_segment_count', 'risk'),
+    affected_segments: affected,
     terrain_revision: nullNumber(obj, 'terrain_revision', 'risk'),
     limitation: optionalText(obj, 'limitation'),
     source: optionalText(obj, 'source'),

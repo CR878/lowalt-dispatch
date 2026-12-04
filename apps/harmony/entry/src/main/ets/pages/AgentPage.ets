@@ -5,8 +5,9 @@ import { AppHost } from '../client/AppHost';
 import { AssistantClient } from '../client/AssistantClient';
 import { MapBridge } from '../client/MapBridge';
 import { SettingsStore } from '../client/SettingsStore';
-import { createDemoContext } from '../model/assistant_context';
+import { createDemoContext, DemoTerrainModel } from '../model/assistant_context';
 import { parseAssistantDraft } from '../model/assistant_parse';
+import type { JsonObject, JsonValue } from '../model/json_types';
 import type {
   AssistantDraft,
   AssistantHealth,
@@ -23,6 +24,7 @@ import type {
   IntakeConfirmation,
   PresentationBlock,
   PreviewRoute,
+  TerrainChange,
   ToolTrace,
   TurnRequest
 } from '../model/assistant_types';
@@ -41,6 +43,62 @@ interface ChatMessage {
   result: AssistantResult | null;
   confirmation: IntakeConfirmation | null;
   requestId: string;
+}
+
+interface PlaceFocus {
+  name: string;
+  point: number[];
+}
+
+function enuPoint(value: JsonValue): number[] | null {
+  if (!Array.isArray(value) || value.length !== 2) {
+    return null;
+  }
+  const point = value as JsonValue[];
+  if (typeof point[0] !== 'number' || typeof point[1] !== 'number' ||
+    !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
+    point[0] < 0 || point[0] > 3000 || point[1] < 0 || point[1] > 3000) {
+    return null;
+  }
+  return [point[0], point[1]];
+}
+
+function flightPoint(message: ChatMessage): number[] | null {
+  if (message.result === null) {
+    return null;
+  }
+  for (let i = 0; i < message.result.traces.length; i++) {
+    const trace = message.result.traces[i];
+    if (trace.name === 'get_flight_status') {
+      return enuPoint(trace.result['point']);
+    }
+  }
+  return null;
+}
+
+function placePoints(message: ChatMessage): PlaceFocus[] {
+  const found: PlaceFocus[] = [];
+  if (message.result === null) {
+    return found;
+  }
+  for (let i = 0; i < message.result.traces.length; i++) {
+    const trace = message.result.traces[i];
+    if (trace.name !== 'list_places' || !Array.isArray(trace.result['places'])) {
+      continue;
+    }
+    const rows = trace.result['places'] as JsonValue[];
+    for (let j = 0; j < rows.length; j++) {
+      if (rows[j] === null || typeof rows[j] !== 'object' || Array.isArray(rows[j])) {
+        continue;
+      }
+      const place = rows[j] as JsonObject;
+      const point = enuPoint(place['point']);
+      if (typeof place['name'] === 'string' && point !== null) {
+        found.push({ name: place['name'], point: point });
+      }
+    }
+  }
+  return found;
 }
 
 @Entry
@@ -68,7 +126,9 @@ struct AgentPage {
   @State placeCandidates: GeoPlace[] = [];
   @State searchingPlace: boolean = false;
   @State clearArmed: boolean = false;
+  @State terrain: TerrainChange | null = null;
   private client: AssistantClient | null = null;
+  private terrainModel: DemoTerrainModel = new DemoTerrainModel();
   private scroller: Scroller = new Scroller();
   private confirmationSignature: string = '';
   private confirmationId: string = '';
@@ -186,7 +246,7 @@ struct AgentPage {
       text: question,
       history: history,
       draft: this.draft,
-      context: createDemoContext(AlertStore.list()),
+      context: createDemoContext(AlertStore.list(), this.terrain),
       web_search: this.webSearch,
       confirmation: confirmation
     };
@@ -450,6 +510,18 @@ struct AgentPage {
     this.preview = route;
     MapBridge.setPreview(route);
     router.pushUrl({ url: 'pages/MapPage' });
+  }
+
+  private showFocus(point: number[], label: string): void {
+    MapBridge.setFocus(point, label);
+    router.pushUrl({ url: 'pages/MapPage' });
+  }
+
+  private injectDemoTerrain(): void {
+    this.terrain = this.terrainModel.inject();
+    AlertStore.add('demo_terrain', '已注入演示地形变化', 'REV ' + String(this.terrain.revision) + ' · ' +
+      String(this.terrain.count) + ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m。非实测。', '调度助手');
+    this.errorText = '演示地形 REV ' + String(this.terrain.revision) + ' 已就绪，可让 Agent 分析变化影响。';
   }
 
   private clearPreview(): void {
@@ -735,6 +807,26 @@ struct AgentPage {
           .margin({ top: 6 })
       }
       if (message.result !== null) {
+        if (flightPoint(message) !== null) {
+          Button('定位演示轨迹位置')
+            .height(30)
+            .fontSize(11)
+            .margin({ top: 5 })
+            .backgroundColor('#355C7D')
+            .onClick(() => {
+              this.showFocus(flightPoint(message)!, 'AER-01 · 演示轨迹位置');
+            })
+        }
+        ForEach(placePoints(message), (place: PlaceFocus) => {
+          Button('定位 · ' + place.name)
+            .height(30)
+            .fontSize(11)
+            .margin({ top: 5 })
+            .backgroundColor('#52655E')
+            .onClick(() => {
+              this.showFocus(place.point, place.name);
+            })
+        }, (place: PlaceFocus) => place.name + JSON.stringify(place.point))
         ForEach(message.result.documents, (doc: DocumentExcerpt) => {
           this.documentView(doc)
         }, (doc: DocumentExcerpt) => doc.path + String(doc.start_line))
@@ -773,12 +865,24 @@ struct AgentPage {
               .width('100%')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-            Text('剩余交叠航段：' + showNumber(message.result.risk!.remaining_segment_count) + '\n' +
-              message.result.risk!.limitation + '\n来源：' + message.result.risk!.source)
+            Text('REV ' + showNumber(message.result.risk!.terrain_revision) + ' · 平面交叠航段：' +
+              String(message.result.risk!.affected_segments.length) + '\n剩余交叠航段：' +
+              showNumber(message.result.risk!.remaining_segment_count) + '\n' + message.result.risk!.limitation +
+              '\n来源：' + message.result.risk!.source + (message.result.risk!.stale ? '\n当前地形数据已过期。' : ''))
               .width('100%')
               .fontSize(11)
               .lineHeight(17)
               .margin({ top: 4 })
+            if (message.result.risk!.focus_point !== null) {
+              Button('定位地形变化区域')
+                .height(30)
+                .fontSize(11)
+                .margin({ top: 6 })
+                .backgroundColor('#B54708')
+                .onClick(() => {
+                  this.showFocus(message.result!.risk!.focus_point!, '地形变化区域 · 演示');
+                })
+            }
           }
           .width('100%')
           .padding(10)
@@ -786,6 +890,17 @@ struct AgentPage {
           .backgroundColor('#FFF4E8')
           .borderRadius(8)
           .alignItems(HorizontalAlign.Start)
+          if (message.result.risk!.status === 'no_change_data') {
+            Button('注入一次演示地形变化')
+              .height(32)
+              .fontSize(11)
+              .margin({ top: 6 })
+              .backgroundColor('#7C3AED')
+              .enabled(!this.busy)
+              .onClick(() => {
+                this.injectDemoTerrain();
+              })
+          }
         }
         if (message.result.clarification !== null) {
           this.clarificationView(message.result.clarification)
@@ -968,6 +1083,35 @@ struct AgentPage {
             ForEach(this.messages, (message: ChatMessage) => {
               this.messageView(message)
             }, (message: ChatMessage) => message.id)
+            if (this.terrain !== null) {
+              Column() {
+                Text('演示地形 REV ' + String(this.terrain.revision) + ' · ' + String(this.terrain.count) +
+                  ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m')
+                  .width('100%')
+                  .fontSize(12)
+                  .fontColor('#7A4E00')
+                Button('分析这次演示变化对航线的影响')
+                  .width('100%')
+                  .height(36)
+                  .margin({ top: 7 })
+                  .backgroundColor('#B54708')
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('分析最新地形变化对当前航线的影响');
+                  })
+                Text('合成 DEM，仅用于验证工具链路；不是实测地形、碰撞判定或净空结论。')
+                  .width('100%')
+                  .fontSize(10)
+                  .fontColor('#7A4E00')
+                  .margin({ top: 5 })
+              }
+              .width('100%')
+              .padding(10)
+              .margin({ top: 8 })
+              .backgroundColor('#FFF4D6')
+              .borderRadius(8)
+              .alignItems(HorizontalAlign.Start)
+            }
             this.draftCard()
             if (this.preview !== null) {
               Column() {

@@ -11,6 +11,7 @@ import {
 import type { AssistantPacket, AssistantResult } from './.generated/model/assistant_types.ts';
 import { collectBounds, polygonContains, routeDistance, zoneAt } from './.generated/model/map_math.ts';
 import { unwrapPayload } from './.generated/model/json_read.ts';
+import { createDemoContext, DemoTerrainModel } from './.generated/model/assistant_context.ts';
 import { parseScene } from './.generated/model/parse.ts';
 
 declare const process: { exit(code: number): never };
@@ -98,6 +99,15 @@ function main(): void {
   } as unknown as ESObject);
   assert(withPresentation.presentation?.blocks[0].metrics[0].value === 83.4, 'metrics parsed');
   assert(parsed.documents[0].start_line === 31, 'document evidence parsed');
+  const risk = parseAssistantResult({
+    ...result,
+    risk: {
+      status: 'review_required', focus_point: [2100, 1900], remaining_segment_count: 1,
+      affected_segments: [{ segment: 7, distance_m: [2100, 2200] }], terrain_revision: 1,
+      limitation: '仅平面筛查', source: '演示地形', stale: false,
+    },
+  } as unknown as ESObject);
+  assert(risk.risk?.affected_segments.length === 1 && risk.risk.focus_point?.[0] === 2100, 'risk detail parsed');
 
   const packets: AssistantPacket[] = [];
   const ndjson = [
@@ -154,6 +164,14 @@ function main(): void {
   assert(polygonContains(2500, 2500, scene.restriction_zones[3].rings), 'zone contains point');
   assert(zoneAt(scene, 2500, 2500)?.id === 'R04', 'tap selects R04');
   assert(zoneAt(scene, 2999, 2999) === null, 'outside zones stays unselected');
+
+  const terrainModel = new DemoTerrainModel();
+  const firstTerrain = terrainModel.inject();
+  const secondTerrain = terrainModel.inject();
+  assert(firstTerrain.revision === 1 && firstTerrain.count > 0 && firstTerrain.bounds !== null, 'demo terrain first patch');
+  assert(secondTerrain.revision === 2 && secondTerrain.maxDelta > 0, 'demo terrain revision and delta');
+  assert(createDemoContext([], secondTerrain).terrain?.revision === 2, 'assistant carries explicit demo terrain');
+  assert(createDemoContext([], secondTerrain).telemetry_mode === 'demo', 'demo telemetry is not live');
 
   console.log('assistant and map tests passed');
 }

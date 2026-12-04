@@ -1,6 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { AlertStore } from '../client/AlertStore';
-import { MapBridge } from '../client/MapBridge';
+import { MapBridge, MapFocus } from '../client/MapBridge';
 import { Repository } from '../client/Repository';
 import type { PreviewRoute } from '../model/assistant_types';
 import { ApiError } from '../model/errors';
@@ -62,6 +62,8 @@ struct MapPage {
   private routeDoc: RouteRecord | null = null;
   private snapshotDoc: RiskSnapshot | null = null;
   private previewDoc: PreviewRoute | null = null;
+  private focusDoc: MapFocus | null = null;
+  private focusApplied: boolean = false;
   private activeZoneIds: string[] = [];
   private fitBounds: MapBounds = { minX: 0, maxX: 3000, minY: 0, maxY: 3000 };
 
@@ -79,6 +81,11 @@ struct MapPage {
       }
     }
     this.previewDoc = MapBridge.getPreview();
+    this.focusDoc = MapBridge.consumeFocus();
+    if (this.focusDoc !== null) {
+      this.detailText = this.focusDoc.label + ' · E ' + String(this.focusDoc.point[0]) + ' m / N ' +
+        String(this.focusDoc.point[1]) + ' m。位置来自所选工具结果或演示地形，不代表实测。';
+    }
     this.load();
   }
 
@@ -145,6 +152,13 @@ struct MapPage {
     if (this.viewW <= 1 || this.viewH <= 1) {
       return;
     }
+    if (this.focusDoc !== null && !this.focusApplied) {
+      this.camX = this.focusDoc.point[0];
+      this.camY = this.focusDoc.point[1];
+      this.mapScale = Math.max(0.08, Math.min(this.viewW, this.viewH) / 500);
+      this.focusApplied = true;
+      return;
+    }
     const preview: number[][] = this.previewDoc === null ? [] : this.previewDoc.waypoints;
     this.fitBounds = collectBounds(this.sceneDoc, this.taskDoc, this.routeDoc, preview);
     this.camX = (this.fitBounds.minX + this.fitBounds.maxX) / 2;
@@ -200,6 +214,18 @@ struct MapPage {
     }
     this.paintEndpoint(this.taskDoc === null ? null : this.taskDoc.origin, '起');
     this.paintEndpoint(this.taskDoc === null ? null : this.taskDoc.destination, '终');
+    if (this.focusDoc !== null) {
+      const x = this.sx(this.focusDoc.point[0]);
+      const y = this.sy(this.focusDoc.point[1]);
+      ctx.beginPath();
+      ctx.arc(x, y, 12, 0, Math.PI * 2);
+      ctx.strokeStyle = '#7C3AED';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#4C1D95';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(this.focusDoc.label, x + 15, y - 8);
+    }
     if (this.hasPick) {
       this.paintPick();
     }
