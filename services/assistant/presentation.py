@@ -52,11 +52,18 @@ class TableBlock(Block):
     rows: list[list[str | float | None]] = Field(max_length=20)
 
 
+class RoutePointFocus(Contract):
+    route_id: str = Field(min_length=1, max_length=160)
+    inspection_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    waypoint: int = Field(ge=1, le=1000)
+
+
 class TimelineItem(Contract):
     time: str = Field(max_length=80)
     title: str = Field(max_length=200)
     detail: str = Field(default="", max_length=1000)
     level: Literal["info", "warning", "success"] = "info"
+    focus: RoutePointFocus | None = None
 
 
 class TimelineBlock(Block):
@@ -221,13 +228,14 @@ def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
                         t["waypoint"],
                         f"{t['direction']} {abs(t['angle_deg']):g}°",
                         round(t["elapsed_s"], 1),
-                        t["reason"],
+                        t["reason"][:300],
                     ]
                     for t in details["turns"][:20]
                 ],
             )
         )
         timeline = sorted({0, len(points) - 1, *(t["waypoint"] - 1 for t in details["turns"][:20])})
+        turn_reasons = {t["waypoint"]: t["reason"] for t in details["turns"][:20]}
         blocks.append(
             TimelineBlock(
                 title="预计航点时刻",
@@ -237,7 +245,17 @@ def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
                     TimelineItem(
                         time=points[i]["at"] or f"起飞后 {points[i]['elapsed_s']:.0f}s",
                         title=f"航点 {points[i]['waypoint']}",
-                        detail=f"{points[i]['point']} · 累计 {points[i]['distance_m']:.1f} m",
+                        detail=(
+                            f"{points[i]['point']} · 累计 {points[i]['distance_m']:.1f} m。"
+                            + turn_reasons.get(points[i]["waypoint"], "")
+                        )[:1000],
+                        focus=RoutePointFocus(
+                            route_id=details["route_id"],
+                            inspection_digest=details["inspection_digest"],
+                            waypoint=points[i]["waypoint"],
+                        )
+                        if details["frame"] == "WGS84"
+                        else None,
                     )
                     for i in timeline
                 ],
@@ -507,5 +525,13 @@ def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
         *priority,
         *[block for block in blocks if block.type not in {"env_matrix", "gaps", "time_window"}],
     ]
-    version = 2 if any(block.type in {"env_matrix", "gaps", "time_window"} for block in ordered) else 1
+    version = (
+        2
+        if any(
+            block.type in {"env_matrix", "gaps", "time_window"}
+            or (isinstance(block, TimelineBlock) and any(item.focus for item in block.items))
+            for block in ordered
+        )
+        else 1
+    )
     return Presentation(version=version, blocks=ordered[:6])

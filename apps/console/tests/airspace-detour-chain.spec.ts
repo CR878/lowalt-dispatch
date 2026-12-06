@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { readPresentation } from "../src/assistant/presentation";
 
 function routeBbox(
   origin: [number, number],
@@ -133,6 +134,254 @@ function seedDeterministicOsmScene(
   );
   return sceneId;
 }
+
+test("route evidence rejects malformed actions", () => {
+  const item = {
+    time: "09:00",
+    title: "航点2",
+    detail: "test",
+    level: "info",
+    focus: {
+      route_id: "route",
+      inspection_digest: "0".repeat(64),
+      waypoint: 2,
+    },
+  };
+  const block = {
+    type: "timeline",
+    title: "定位",
+    source: "test",
+    as_of: null,
+    note: "",
+    items: [item],
+  };
+  expect(
+    readPresentation({ version: 2, blocks: [block] })?.blocks,
+  ).toHaveLength(1);
+  for (const focus of [
+    { ...item.focus, waypoint: -1 },
+    { ...item.focus, waypoint: 1.5 },
+    { ...item.focus, inspection_digest: "javascript:alert(1)" },
+  ]) {
+    expect(
+      readPresentation({
+        version: 2,
+        blocks: [{ ...block, items: [{ ...item, focus }] }],
+      })?.blocks ?? [],
+    ).toHaveLength(0);
+  }
+});
+
+test("Agent waypoint action highlights its building and seeks the same mission; old route actions disable", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const runtime = process.env.AERIS_TEST_RUNTIME_DIR!;
+  const origin: [number, number] = [115.83, 28.7];
+  const destination: [number, number] = [115.831, 28.701];
+  const sceneId = seedDeterministicOsmScene(
+    resolve(runtime, "osm_cache"),
+    origin,
+    destination,
+  );
+  const sceneDir = resolve(runtime, "osm_cache", sceneId);
+  const obstaclesPath = resolve(sceneDir, "obstacles.geojson");
+  const obstacles = JSON.parse(readFileSync(obstaclesPath, "utf8"));
+  const xy = (x: number, y: number) => [
+    origin[0] + x / (111320 * Math.cos((origin[1] * Math.PI) / 180)),
+    origin[1] + y / 111320,
+  ];
+  obstacles.features[0].geometry.coordinates = [
+    [
+      [40, 63],
+      [50, 63],
+      [50, 73],
+      [40, 73],
+      [40, 63],
+    ].map(([x, y]) => xy(x, y)),
+  ];
+  writeFileSync(obstaclesPath, JSON.stringify(obstacles));
+  const intakeId = "route-evidence-interaction-test";
+  const routeId = "route-evidence-bound";
+  const points: [number, number][] = [
+    origin,
+    [destination[0], origin[1]],
+    destination,
+  ];
+  mkdirSync(resolve(runtime, "intakes"), { recursive: true });
+  writeFileSync(
+    resolve(runtime, "intakes", intakeId + ".json"),
+    JSON.stringify({
+      intake_id: intakeId,
+      text: "合成建筑证据交互样例，非真实任务",
+      created_at: new Date().toISOString(),
+      scheduled_for: new Date(Date.now() + 3600_000).toISOString(),
+      origin: {
+        name: "回归起点",
+        point: origin,
+        crs: "EPSG:4326",
+        source: "synthetic fixture",
+        is_simulated: true,
+      },
+      destination: {
+        name: "回归终点",
+        point: destination,
+        crs: "EPSG:4326",
+        source: "synthetic fixture",
+        is_simulated: true,
+      },
+      priority: "P2",
+      payload_kg: 1,
+      warnings: ["合成验证，不是实飞"],
+      is_simulated: true,
+      dispatch_enabled: false,
+      real_route: {
+        status: "ok",
+        route_id: routeId,
+        scene_id: sceneId,
+        frame: "WGS84",
+        clearance_m: 5,
+        waypoints: points.map(([x, y]) => ({ x, y })),
+        obstacle_source: "deterministic synthetic cache",
+      },
+    }),
+  );
+  await page.route("https://basemaps.cartocdn.com/**", (r) =>
+    r.fulfill({
+      json: {
+        version: 8,
+        sources: {},
+        layers: [
+          {
+            id: "bg",
+            type: "background",
+            paint: { "background-color": "#101c2d" },
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(`/airspace?intake=${intakeId}`);
+  const slider = page.getByRole("slider", { name: "当前工单飞行进度" });
+  await expect(slider).toBeVisible();
+  await page.getByRole("button", { name: "调度助手 A", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "向调度助手提问" })
+    .fill("为什么这里要拐弯，给我拐点依据");
+  await page.getByRole("button", { name: "发送给调度助手" }).click();
+  const focus = page.getByRole("button", { name: "定位航点 2", exact: true });
+  await expect(focus).toBeEnabled();
+  await focus.click();
+  await expect(
+    page.getByRole("complementary", { name: "航点绕行证据" }),
+  ).toContainText("5 m 净空范围");
+  await expect(page.locator(".geo-map")).toHaveAttribute(
+    "data-route-evidence-waypoint",
+    "2",
+  );
+  await expect(page.locator(".geo-map")).toHaveAttribute(
+    "data-route-evidence-buildings",
+    "1",
+  );
+  await expect(page.getByTestId("flight-preview-position")).toContainText(
+    "115.831000, 28.700000",
+  );
+  const response = await page.request.post(
+    "/api/assistant/navigation/insight",
+    {
+      headers: { "X-Aeris-Request": "1" },
+      data: {
+        route_id: routeId,
+        intake_id: intakeId,
+        frame: "WGS84",
+        source: "test",
+        waypoints: points,
+      },
+    },
+  );
+  const insight = await response.json();
+  expect(Number(await slider.inputValue())).toBeCloseTo(
+    insight.waypoint_times[1].elapsed_s,
+    5,
+  );
+  await expect(
+    page.getByRole("button", { name: "播放规划演练" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "收起调度助手", exact: true }).click();
+  await expect(page.getByTestId("real-routing")).toHaveCount(0);
+  await page.getByRole("button", { name: "关闭提示", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const map = document.querySelector(".geo-map")!.getBoundingClientRect();
+        return [...document.querySelectorAll(".geo-pin")].every((element) => {
+          const marker = element.getBoundingClientRect();
+          return marker.top >= map.top && marker.bottom <= map.bottom;
+        });
+      }),
+    )
+    .toBe(true);
+  await page.screenshot({
+    path: resolve("../../logs/route-evidence-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("complementary", { name: "航点绕行证据" }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const map = document.querySelector(".geo-map")!.getBoundingClientRect();
+        const card = document
+          .querySelector(".route-evidence-callout")!
+          .getBoundingClientRect();
+        const drone = document
+          .querySelector(".geo-drone-body")!
+          .getBoundingClientRect();
+        return (
+          drone.left > map.left &&
+          drone.right < map.right &&
+          drone.top > card.bottom &&
+          drone.bottom < map.bottom
+        );
+      }),
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: resolve("../../logs/route-evidence-mobile.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await page.getByRole("button", { name: "飞行导航", exact: true }).click();
+  await page.locator('.nav-workspace input[type="file"]').setInputFiles({
+    name: "other.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        id: "another-route",
+        title: "不同路线",
+        frame: "ENU",
+        source: "synthetic test",
+        waypoints: [
+          { x: 0, y: 0 },
+          { x: 100, y: 100 },
+        ],
+        is_simulated: true,
+      }),
+    ),
+  });
+  await page.getByRole("button", { name: "调度助手 A", exact: true }).click();
+  await expect(focus).toBeDisabled();
+  await expect(
+    page.getByRole("complementary", { name: "航点绕行证据" }),
+  ).toHaveCount(0);
+});
 
 test("full mission -> conflict -> hidden-layer replan detour -> agent audit -> export -> reload consistency & legacy badge", async ({
   page,

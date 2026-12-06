@@ -580,7 +580,7 @@ def _compute_route_in_background(
 class Toolset:
     SPECS = {
         "explain_route_details": (
-            "解释当前地图真实航线的拐点数、各航点预计经过时刻、演练当前位置、相邻航点直连的空域冲突依据和载荷批次；不是机队调度或实时遥测。缺机队数据不得编造飞机数量。",
+            "解释当前地图真实航线的拐点数、各航点预计经过时刻、演练当前位置、同一建筑快照/空域约束下的局部直连冲突和载荷批次；不是机队调度或实时遥测。缺机队数据不得编造飞机数量。",
             NoArgs,
         ),
         "inspect_mission_plan": (
@@ -1909,7 +1909,7 @@ class Toolset:
         position = [a["point"][0] + fraction * dx, a["point"][1] + fraction * (b["point"][1] - a["point"][1])]
         if active.frame == "WGS84":
             position[0] = (position[0] + 180) % 360 - 180
-        next_turn = next((t for t in result["turns"] if t["distance_m"] >= target_distance), None)
+        next_turn = next((t for t in result["turns"] if t["distance_m"] >= target_distance - 0.01), None)
         result["cursor"] = {
             "elapsed_s": elapsed,
             "point": position,
@@ -1925,7 +1925,7 @@ class Toolset:
             )
             + f"当前查询/拖动位置在第 {cursor + 1} 航段，坐标 {position[0]:.6f}, {position[1]:.6f}，相对起飞 {elapsed:.0f} 秒。\n"
             + (
-                f"前方拐点 {next_turn['waypoint']}：{next_turn['direction']}转 {abs(next_turn['angle_deg']):g}°；{next_turn['reason']}。\n"
+                f"当前/前方拐点 {next_turn['waypoint']}：{next_turn['direction']}转 {abs(next_turn['angle_deg']):g}°；{next_turn['reason']}。\n"
                 if next_turn
                 else "前方没有剩余计数拐点。\n"
             )
@@ -1934,6 +1934,8 @@ class Toolset:
             + result["timing_source"]
             + "。"
             + result["limitation"]
+            + "\n建筑依据："
+            + result["building_basis"]["reason"]
         )
         return result
 

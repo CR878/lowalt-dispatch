@@ -3,6 +3,7 @@ import { LocateFixed, Pause, Play, RotateCcw } from "lucide-react";
 import { api } from "./portal/api";
 import { guide, sampleAlong, type NavRoute } from "./navigation/engine";
 import type { LngLat } from "./geo";
+import type { Feature } from "geojson";
 import "./flight-timeline.css";
 
 type TimedPoint = {
@@ -16,6 +17,14 @@ type Insight = {
   status: string;
   reason?: string;
   route_id: string;
+  inspection_digest: string;
+  building_basis: {
+    status: string;
+    scene_id?: string;
+    fetched_at?: string;
+    reason: string;
+  };
+  building_features: Feature[];
   length_m: number;
   duration_s: number;
   departure_at: string | null;
@@ -30,6 +39,9 @@ type Insight = {
     reason: string;
     angle_deg: number;
     direction: string;
+    before_waypoint: number;
+    after_waypoint: number;
+    building_ids: string[];
   }[];
 };
 

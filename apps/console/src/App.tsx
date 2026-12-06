@@ -10,6 +10,7 @@ import {
 import type { FeatureCollection } from "geojson";
 import { DispatchPanel, rememberedDispatchTask } from "./DispatchPanel";
 import { FlightTimeline, useFlightPreview } from "./FlightTimeline";
+import type { RoutePointFocus } from "./assistant/presentation";
 import { useTheme } from "./portal/Theme";
 import {
   NavigationHUD,
@@ -24,6 +25,7 @@ import {
   useRealRouting,
   type ArchivedRouteVersion,
   type StoredRealRoute,
+  type RouteEvidenceOverlay,
 } from "./RealRouting";
 import {
   useCallback,
@@ -1850,6 +1852,76 @@ export default function App({
     !showTerminal &&
     !!flight.profile &&
     activePlanningRoute?.id === realRouting.route?.id;
+  const [focusedRoutePoint, setFocusedRoutePoint] =
+    useState<RoutePointFocus | null>(null);
+  useEffect(
+    () => setFocusedRoutePoint(null),
+    [flight.profile, liveMode, activePlanningRoute?.id],
+  );
+  const canFocusRoutePoint = (target: RoutePointFocus) =>
+    !!(
+      !liveMode &&
+      flight.profile &&
+      activePlanningRoute?.id === realRouting.route?.id &&
+      target.route_id === flight.profile.route_id &&
+      target.inspection_digest === flight.profile.inspection_digest &&
+      target.waypoint >= 1 &&
+      target.waypoint <= flight.profile.waypoint_times.length
+    );
+  const routeEvidence = useMemo<RouteEvidenceOverlay | null>(() => {
+    const profile = flight.profile;
+    if (
+      !focusedRoutePoint ||
+      !profile ||
+      liveMode ||
+      focusedRoutePoint.route_id !== profile.route_id ||
+      focusedRoutePoint.inspection_digest !== profile.inspection_digest ||
+      activePlanningRoute?.id !== realRouting.route?.id
+    )
+      return null;
+    const index = focusedRoutePoint.waypoint - 1;
+    const point = profile.waypoint_times[index];
+    if (!point) return null;
+    const turn = profile.turns.find(
+      (t) => t.waypoint === focusedRoutePoint.waypoint,
+    );
+    const before = turn ? turn.before_waypoint - 1 : Math.max(0, index - 1);
+    const after = turn
+      ? turn.after_waypoint - 1
+      : Math.min(profile.waypoint_times.length - 1, index + 1);
+    return {
+      waypoint: point.waypoint,
+      point: point.point,
+      path: profile.waypoint_times.slice(before, after + 1).map((p) => p.point),
+      shortcut: turn
+        ? [
+            profile.waypoint_times[before].point,
+            profile.waypoint_times[after].point,
+          ]
+        : null,
+      buildings: {
+        type: "FeatureCollection",
+        features: (profile.building_features ?? []).filter((f) =>
+          turn?.building_ids.includes(String(f.properties?.id)),
+        ),
+      },
+      reason: turn?.reason ?? "航点时序定位；此点没有单独的转向依据。",
+      source:
+        profile.building_basis?.status === "ok"
+          ? `建筑快照 ${profile.building_basis.scene_id} · ${profile.building_basis.fetched_at ?? ""}`
+          : (profile.building_basis?.reason ?? "建筑依据未核实"),
+    };
+  }, [
+    focusedRoutePoint,
+    flight.profile,
+    liveMode,
+    activePlanningRoute?.id,
+    realRouting.route?.id,
+  ]);
+  useEffect(() => {
+    if (routeEvidence && mapKind === "world" && !showTerminal)
+      map.current?.overview(routeEvidence.path);
+  }, [routeEvidence, mapKind, showTerminal, mode]);
   useEffect(() => {
     if (!flightVisible) flight.setPlaying(false);
   }, [flightVisible, flight.setPlaying]);
@@ -2926,7 +2998,11 @@ export default function App({
                   layers={layers}
                   progress={progress}
                   playing={playing}
-                  onReady={() => setReady(true)}
+                  onReady={() => {
+                    setReady(true);
+                    if (routeEvidence)
+                      map.current?.overview(routeEvidence.path);
+                  }}
                   onError={setMapError}
                   onPoint={(point) => {
                     selectPlace({
@@ -2953,6 +3029,8 @@ export default function App({
                   realPreviousRoute={realRouting.mapPreviousRoute}
                   realConflictSegments={realRouting.mapConflictSegments}
                   realScene={realRouting.scene}
+                  routeEvidence={routeEvidence}
+                  onClearRouteEvidence={() => setFocusedRoutePoint(null)}
                   selected={selectedPlace}
                   weather={mapWeather}
                   navigation={
@@ -3041,6 +3119,7 @@ export default function App({
               {!liveMode &&
                 !showTerminal &&
                 mapKind === "world" &&
+                !routeEvidence &&
                 !locationOpen && (
                   <RealRoutingPanel
                     routing={realRouting}
@@ -3955,6 +4034,25 @@ export default function App({
             events: planningContext && !liveMode ? [] : events,
           }}
           onDraft={saveAssistantDraft}
+          canFocusRoutePoint={canFocusRoutePoint}
+          onRoutePoint={(target) => {
+            if (!canFocusRoutePoint(target) || !flight.profile) {
+              notify("当前路线或证据版本已变化，请重新解读航线。");
+              return;
+            }
+            const point = flight.profile.waypoint_times[target.waypoint - 1];
+            flight.setPlaying(false);
+            flight.setSeconds(point.elapsed_s);
+            nav.setFollow(false);
+            setFocusedRoutePoint(target);
+            setMapKind("world");
+            setTerminalMap(false);
+            setLocationOpen(false);
+            setShowGeographic(true);
+            notify(
+              `已暂停并定位航点 ${target.waypoint}；地图与时间轴使用当前工单。`,
+            );
+          }}
           onFocus={(point, label) => {
             map.current?.focus(point);
             setCoordinate(enuToLngLat(point));

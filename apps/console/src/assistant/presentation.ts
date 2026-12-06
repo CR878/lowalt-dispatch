@@ -7,6 +7,11 @@ type BlockBase = {
   as_of: string | null;
   note: string;
 };
+export type RoutePointFocus = {
+  route_id: string;
+  inspection_digest: string;
+  waypoint: number;
+};
 export type ResponseBlock = BlockBase &
   (
     | { type: "task_evidence"; evidence: TaskEvidence }
@@ -23,6 +28,7 @@ export type ResponseBlock = BlockBase &
           title: string;
           detail: string;
           level: "info" | "warning" | "success";
+          focus?: RoutePointFocus | null;
         }[];
       }
     | {
@@ -79,6 +85,17 @@ const text = (v: unknown, limit = 240): v is string =>
 const finite = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 const cell = (v: unknown) => v === null || finite(v) || text(v, 300);
+const routeFocus = (v: unknown) =>
+  v == null ||
+  (object(v) &&
+    text(v.route_id, 160) &&
+    v.route_id.length > 0 &&
+    typeof v.inspection_digest === "string" &&
+    /^[a-f0-9]{64}$/.test(v.inspection_digest) &&
+    finite(v.waypoint) &&
+    Number.isInteger(v.waypoint) &&
+    v.waypoint >= 1 &&
+    v.waypoint <= 1000);
 
 function validBlock(value: unknown): value is ResponseBlock {
   if (
@@ -149,6 +166,7 @@ function validBlock(value: unknown): value is ResponseBlock {
             text(item.time, 80) &&
             text(item.title, 200) &&
             text(item.detail, 1000) &&
+            routeFocus(item.focus) &&
             ["info", "warning", "success"].includes(String(item.level)),
         )
       );
