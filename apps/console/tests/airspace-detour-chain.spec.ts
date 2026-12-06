@@ -138,6 +138,7 @@ test("full mission -> conflict -> hidden-layer replan detour -> agent audit -> e
   page,
   context,
 }) => {
+  test.setTimeout(90_000);
   const runtimeDir = process.env.AERIS_TEST_RUNTIME_DIR;
   expect(
     runtimeDir,
@@ -354,6 +355,32 @@ test("full mission -> conflict -> hidden-layer replan detour -> agent audit -> e
     expectedDigest.slice(0, 23),
   );
 
+  // The scrubber, map marker and Agent must use the same saved route/time profile.
+  const timeline = page.getByRole("region", { name: "当前工单飞行时间轴" });
+  const slider = timeline.getByRole("slider", { name: "当前工单飞行进度" });
+  await expect(slider).toBeVisible();
+  const originalMarker = await page
+    .locator(".geo-drone")
+    .evaluate((el) => el.style.transform);
+  await slider.focus();
+  await slider.press("End");
+  await expect(page.getByTestId("flight-preview-position")).toContainText(
+    "100.0%",
+  );
+  await expect(page.getByTestId("flight-preview-position")).toContainText(
+    destination[0].toFixed(6),
+  );
+  await expect
+    .poll(() => page.locator(".geo-drone").evaluate((el) => el.style.transform))
+    .not.toBe(originalMarker);
+  await timeline.getByRole("button", { name: "播放规划演练" }).click();
+  await expect(
+    timeline.getByRole("button", { name: "暂停规划演练" }),
+  ).toBeVisible();
+  await timeline.getByRole("button", { name: "暂停规划演练" }).click();
+  await slider.focus();
+  await slider.press("End");
+
   // 6. Ask Assistant: "有没有考虑禁飞区？" -> must cite exact same snapshot_id & digest!
   await page.getByRole("button", { name: "调度助手 A" }).click();
   const askBox = page.getByLabel("向调度助手提问");
@@ -371,7 +398,59 @@ test("full mission -> conflict -> hidden-layer replan detour -> agent audit -> e
   ).toContainText("备降余量");
   await expect(convo).toContainText("风未参与几何寻路");
   await expect(convo).toContainText("未接入官方 UOM/NOTAM");
+  await askBox.fill("为什么那里要拐弯，一共拐几次，多少飞机，给我图表");
+  const explanationRequest = page.waitForRequest(
+    (r) => r.url().endsWith("/api/assistant/turn") && r.method() === "POST",
+  );
+  await page.getByRole("button", { name: "发送给调度助手" }).click();
+  const explanation = (await explanationRequest).postDataJSON();
+  expect(explanation.context.active_route.route_id).toBe(
+    intakeAfterV2.real_route.route_id,
+  );
+  expect(explanation.context.progress).toBeCloseTo(1, 6);
+  await expect(
+    page.getByRole("region", { name: "当前航线解读" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "预计飞行进程" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "拐点与绕行依据" }),
+  ).toBeVisible();
+  await expect(convo).toContainText("实际可用飞机数量未接入");
+  await expect(convo).toContainText(
+    `${destination[0].toFixed(6)}, ${destination[1].toFixed(6)}`,
+  );
   await page.getByRole("button", { name: "收起调度助手" }).click();
+
+  await timeline.getByText("航点时刻与转向依据").click();
+  await expect(timeline.locator("tbody tr")).toHaveCount(
+    intakeAfterV2.real_route.waypoints.length,
+  );
+  await page.screenshot({
+    path: resolve("../../logs/flight-timeline-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(slider).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(
+    await page.getByTestId("flight-preview-position").evaluate((el) => {
+      const output = el.getBoundingClientRect();
+      const panel = el.closest(".map-panel")!.getBoundingClientRect();
+      return output.bottom <= panel.bottom && output.right <= panel.right;
+    }),
+  ).toBe(true);
+  await page.screenshot({
+    path: resolve("../../logs/flight-timeline-mobile.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await timeline.getByText("航点时刻与转向依据").click();
 
   // 7. Export JSON from RealRoutingPanel AND Topbar -> verify exact coordinates & snapshot digest match!
   const routeDownloadPromise = page.waitForEvent("download");

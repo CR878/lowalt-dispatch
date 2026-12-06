@@ -793,18 +793,22 @@ def list_airspace_zones() -> dict:
     }
 
 
-def extract_confirmations(text: str) -> dict:
+def extract_confirmations(text: str, now: datetime | None = None) -> dict:
     """Pull ONLY values the user stated explicitly; never infer a missing one.
 
     Models do not reliably map a follow-up sentence into a JSON schema. This
     rule-based fallback keeps the multi-turn clarification loop deterministic.
+
+    ``now`` is injectable so callers and tests can pin the calendar instead of
+    depending on the wall clock (an expression like "11月18日" resolves to a
+    different year before and after that date passes).
     """
     result: dict = {}
     try:
         clock = _clock(text)
     except (ValueError, KeyError):
         clock = None
-    parsed, note = parse_schedule(text)
+    parsed, note = parse_schedule(text, now)
     if clock is not None and parsed is not None:
         result.update(scheduled_for=parsed, schedule_note=note, schedule_confirmed=True)
     for field, pattern in (

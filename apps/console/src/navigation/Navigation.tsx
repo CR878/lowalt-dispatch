@@ -147,6 +147,7 @@ type Input = {
   liveStatus: string;
   history: LiveTelemetry[];
   progress: number;
+  rehearsal?: { routeId: string; fraction: number; remaining: number } | null;
   external: NavRoute[];
   terrain: TerrainChange | null;
   notify: (s: string) => void;
@@ -321,7 +322,12 @@ export function useNavigation(input: Input) {
           : null
         : route
           ? {
-              point: sampleAlong(route, input.progress),
+              point: sampleAlong(
+                route,
+                input.rehearsal?.routeId === route.id
+                  ? input.rehearsal.fraction
+                  : input.progress,
+              ),
               frame: route.frame,
               altitude_ref: route.altitude_ref,
               speed: settings.cruise,
@@ -335,6 +341,7 @@ export function useNavigation(input: Input) {
       input.liveFrame,
       route,
       input.progress,
+      input.rehearsal,
       settings.cruise,
     ],
   );
@@ -345,8 +352,15 @@ export function useNavigation(input: Input) {
       : "选择或导入一条航线";
   const guidance = useMemo(
     () =>
-      enabled && route && sample && !problem ? guide(route, sample) : null,
-    [enabled, route, sample, problem],
+      enabled && route && sample && !problem
+        ? (() => {
+            const g = guide(route, sample);
+            return g && input.rehearsal?.routeId === route.id
+              ? { ...g, eta: input.rehearsal.remaining }
+              : g;
+          })()
+        : null,
+    [enabled, route, sample, problem, input.rehearsal],
   );
   const alerts = useMemo(() => {
     const result = enabled

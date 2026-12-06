@@ -152,6 +152,97 @@ def number(value) -> float | None:
 
 def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
     blocks: list[UIBlock] = []
+    caps = results.get("get_capabilities")
+    if caps and caps.get("tools"):
+        blocks.append(
+            MetricsBlock(
+                title="助手工具概览",
+                source="后端实际工具注册表",
+                note="工具存在与外部服务可用性分别核验；未接飞控执行。",
+                items=[Metric(label="注册工具", value=caps["tool_count"], unit="个")],
+            )
+        )
+        blocks.append(
+            TableBlock(
+                title="已实现与待接入",
+                source="后端能力清单",
+                columns=["状态", "能力"],
+                rows=[["已实现", text] for text in caps["available"][:15]]
+                + [["待接入/核实", text] for text in caps["pending"][:5]],
+            )
+        )
+    details = results.get("explain_route_details")
+    if details and details.get("status") == "ok":
+        note = details["timing_source"] + "。" + details["limitation"]
+        blocks.append(
+            MetricsBlock(
+                title="当前航线解读",
+                source=details["source"],
+                note=note,
+                items=[
+                    Metric(label="预计耗时", value=round(details["duration_s"] / 60, 2), unit="min"),
+                    Metric(label="转向 ≥1°", value=details["turn_count"], unit="次"),
+                    Metric(label="可用飞机（未接入）", value=None, unit="架"),
+                    Metric(label="载荷拆分下限", value=details["fleet"]["payload_loads"], unit="批次"),
+                ],
+            )
+        )
+        points = details["waypoint_times"]
+        selected = sorted(
+            {round(i * (len(points) - 1) / (min(12, len(points)) - 1)) for i in range(min(12, len(points)))}
+        )
+        blocks.append(
+            ChartBlock(
+                title="预计飞行进程",
+                source=details["source"],
+                note=note,
+                chart=ChartSpec(
+                    type="line",
+                    title="沿实际航线的预计经过时间",
+                    unit="min",
+                    data=[
+                        Datum(
+                            label=f"{points[i]['distance_m'] / 1000:.2f} km",
+                            value=round(points[i]["elapsed_s"] / 60, 3),
+                        )
+                        for i in selected
+                    ],
+                ),
+            )
+        )
+        blocks.append(
+            TableBlock(
+                title="拐点与绕行依据",
+                source=details["source"],
+                note=f"共 {details['turn_count']} 次转向，显示前20处。" + details["fleet"]["reason"],
+                columns=["航点", "方向/角度", "起飞后(s)", "依据"],
+                rows=[
+                    [
+                        t["waypoint"],
+                        f"{t['direction']} {abs(t['angle_deg']):g}°",
+                        round(t["elapsed_s"], 1),
+                        t["reason"],
+                    ]
+                    for t in details["turns"][:20]
+                ],
+            )
+        )
+        timeline = sorted({0, len(points) - 1, *(t["waypoint"] - 1 for t in details["turns"][:20])})
+        blocks.append(
+            TimelineBlock(
+                title="预计航点时刻",
+                source=details["source"],
+                note=note,
+                items=[
+                    TimelineItem(
+                        time=points[i]["at"] or f"起飞后 {points[i]['elapsed_s']:.0f}s",
+                        title=f"航点 {points[i]['waypoint']}",
+                        detail=f"{points[i]['point']} · 累计 {points[i]['distance_m']:.1f} m",
+                    )
+                    for i in timeline
+                ],
+            )
+        )
     mission = results.get("inspect_mission_plan")
     if mission and mission.get("status") == "ok":
         results = {

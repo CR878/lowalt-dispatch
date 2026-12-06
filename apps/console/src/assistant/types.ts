@@ -31,6 +31,8 @@ export type AssistantContext = {
     constraint_snapshot_id?: string | null;
     constraint_digest?: string | null;
   } | null;
+  rehearsal_speed_mps?: number | null;
+  rehearsal_departure?: string | null;
   progress: number;
   telemetry_mode: "demo" | "live" | "planning";
   telemetry: Telemetry | null;
@@ -184,6 +186,7 @@ export type Packet =
 
 export const toolLabels: Record<string, string> = {
   inspect_mission_plan: "复核工单航线、天气与备降依据",
+  explain_route_details: "解读航线时间轴、拐点与飞机数量依据",
   get_task_evidence: "读取冻结任务证据",
   search_project_docs: "检索项目文档",
   get_flight_status: "读取遥测快照",

@@ -93,7 +93,9 @@ def test_extract_confirmations_only_explicit_values():
         "确认一下：时间是下周三 11月18日 09:00，起点就是上海虹桥机场，终点是浦东机场，"
         "我在地图上点过了，起点坐标 121.33,31.19，终点 121.80,31.14，载荷 2 公斤，优先级 P1。"
     )
-    result = evidence.extract_confirmations(text)
+    # 固定日历：不写死当前时间，否则过了 11-18 这条用例会解析成下一年。
+    now = datetime.fromisoformat("2026-11-15T10:00:00+08:00")
+    result = evidence.extract_confirmations(text, now=now)
     assert result["scheduled_for"].startswith("2026-11-18T09:00")
     assert result["origin_point"] == [121.33, 31.19]
     assert result["destination_point"] == [121.8, 31.14]

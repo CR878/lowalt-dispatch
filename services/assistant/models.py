@@ -106,6 +106,8 @@ class Context(Contract):
     selected_intake_id: str | None = Field(default=None, max_length=160)
     airspace_snapshot_id: str | None = Field(default=None, max_length=64)
     active_route: ActiveRoute | None = None
+    rehearsal_speed_mps: float | None = Field(default=None, ge=0.5, le=100)
+    rehearsal_departure: datetime | None = None
     progress: float = Field(ge=0, le=1)
     telemetry_mode: Literal["demo", "live", "planning"] = "demo"
     telemetry: Telemetry | None
@@ -113,10 +115,10 @@ class Context(Contract):
     terrain: Terrain | None = None
     events: list[Event] = Field(default_factory=list, max_length=100)
 
-    @field_validator("sampled_at")
+    @field_validator("sampled_at", "rehearsal_departure")
     @classmethod
     def timezone(cls, value):
-        if value.tzinfo is None:
+        if value is not None and value.tzinfo is None:
             raise ValueError("Timezone required")
         return value
 

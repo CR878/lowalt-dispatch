@@ -9,6 +9,7 @@ import {
 } from "./navigation/airspace";
 import type { FeatureCollection } from "geojson";
 import { DispatchPanel, rememberedDispatchTask } from "./DispatchPanel";
+import { FlightTimeline, useFlightPreview } from "./FlightTimeline";
 import { useTheme } from "./portal/Theme";
 import {
   NavigationHUD,
@@ -1009,6 +1010,12 @@ export default function App({
     activeSnapshot,
     selectedIntakeId,
   );
+  const flight = useFlightPreview(
+    realRouting.route,
+    selectedIntakeId,
+    realSchedule,
+    !liveMode,
+  );
 
   // Restore server-persisted active ConstraintSnapshot across page refreshes & server restarts.
   useEffect(() => {
@@ -1657,6 +1664,13 @@ export default function App({
     liveStatus,
     history: liveHistory,
     progress,
+    rehearsal: flight.profile
+      ? {
+          routeId: flight.profile.route_id,
+          fraction: flight.fraction,
+          remaining: flight.profile.duration_s - flight.seconds,
+        }
+      : null,
     external: navigationRoutes,
     terrain,
     notify,
@@ -1686,6 +1700,15 @@ export default function App({
   const planningFrame = activePlanningRoute?.frame ?? "WGS84";
   const contextIntakeId =
     activePlanningRoute?.id === realRouting.route?.id ? selectedIntakeId : null;
+  const flightVisible =
+    !liveMode &&
+    mapKind === "world" &&
+    !showTerminal &&
+    !!flight.profile &&
+    activePlanningRoute?.id === realRouting.route?.id;
+  useEffect(() => {
+    if (!flightVisible) flight.setPlaying(false);
+  }, [flightVisible, flight.setPlaying]);
   const displayedReview =
     reviewRoute ?? (!liveMode && !planningContext ? baselineReview : null);
   useEffect(() => {
@@ -1906,7 +1929,10 @@ export default function App({
       if (event.code === "Space") {
         if ((event.target as HTMLElement).closest("button")) return;
         event.preventDefault();
-        setPlaying((v) => !v);
+        if (flightVisible && flight.profile) {
+          flight.setSeconds((v) => (v >= flight.profile!.duration_s ? 0 : v));
+          flight.setPlaying((v) => !v);
+        } else if (!planningContext) setPlaying((v) => !v);
       }
       if (["1", "2", "3", "4", "5"].includes(event.key))
         togglePanel(
@@ -1923,7 +1949,16 @@ export default function App({
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [togglePanel, drawer, readOnly]);
+  }, [
+    togglePanel,
+    drawer,
+    readOnly,
+    flightVisible,
+    flight.profile,
+    planningContext,
+    flight.setSeconds,
+    flight.setPlaying,
+  ]);
 
   const exportSnapshot = () => {
     const body = {
@@ -1967,6 +2002,17 @@ export default function App({
               : "not_planned",
         route_version: realRouting.routeVersion,
         route: realRouting.route,
+        rehearsal: flightVisible
+          ? {
+              route_id: flight.profile?.route_id,
+              elapsed_s: flight.seconds,
+              at: flight.at,
+              point: flight.position,
+              distance_fraction: flight.fraction,
+              timing_source: flight.profile?.timing_source,
+              is_simulated: true,
+            }
+          : null,
         constraint_snapshot:
           realRouting.result?.constraint_snapshot ?? activeSnapshot ?? null,
         airspace_check: realRouting.snapshotStale
@@ -2766,9 +2812,29 @@ export default function App({
                   selected={selectedPlace}
                   weather={mapWeather}
                   navigation={
-                    nav.open || nav.enabled || nav.regions.length
-                      ? nav.overlay
-                      : null
+                    flightVisible && flight.position && realRouting.route
+                      ? {
+                          ...nav.overlay,
+                          active: realRouting.route.waypoints.map(
+                            (p) => [p.x, p.y] as LngLat,
+                          ),
+                          aircraft: flight.position,
+                          flown: [
+                            [
+                              ...realRouting.route.waypoints
+                                .slice(0, flight.index + 1)
+                                .map((p) => [p.x, p.y] as LngLat),
+                              flight.position,
+                            ],
+                          ],
+                          target:
+                            flight.profile?.waypoint_times[flight.index + 1]
+                              .point ?? null,
+                          heading: flight.guidance?.bearing ?? null,
+                        }
+                      : nav.open || nav.enabled || nav.regions.length
+                        ? nav.overlay
+                        : null
                   }
                   nationalFlysafe={nationalFlysafe}
                   nationalFlysafeKey={nationalFlysafeKey}
@@ -3251,6 +3317,14 @@ export default function App({
                   </small>
                 )}
               </div>
+            ) : realRouting.route &&
+              activePlanningRoute?.id === realRouting.route.id &&
+              mapKind === "world" &&
+              !showTerminal ? (
+              <FlightTimeline
+                flight={flight}
+                onLocate={(point) => map.current?.flyTo(point)}
+              />
             ) : (
               <div className="playback" hidden={planningContext}>
                 <IconButton
@@ -3719,7 +3793,13 @@ export default function App({
               : planningContext
                 ? (activePlanningRoute?.id ?? null)
                 : "S1-01-baseline",
-            progress: liveMode || planningContext ? 0 : progress,
+            progress: flightVisible
+              ? flight.fraction
+              : liveMode || planningContext
+                ? 0
+                : progress,
+            rehearsal_speed_mps: flightVisible ? flight.speed : null,
+            rehearsal_departure: flightVisible ? realSchedule : null,
             telemetry_mode: liveMode
               ? "live"
               : planningContext

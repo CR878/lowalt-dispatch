@@ -1025,6 +1025,16 @@ export default function Assistant(props: Props) {
                   综合检查任务
                 </button>
               )}
+              {props.context.active_route && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    send("解释当前航线的拐弯、预计耗时和飞机数量，并给我图表")
+                  }
+                >
+                  解读航线与时间轴
+                </button>
+              )}
             </div>
           )}
         </div>
