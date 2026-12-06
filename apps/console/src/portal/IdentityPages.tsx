@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button, Empty, ErrorLine, PageTitle, usePortal } from "./Portal";
-import { api, message, type User } from "./api";
+import { api, externalSignInLabel, message, type User } from "./api";
 import { ThemeOptions } from "./Theme";
 
 const roleNames: Record<string, string> = {
@@ -33,6 +33,7 @@ const permissionNames: Record<string, string> = {
 
 export function AccountPage() {
   const { user, refreshUser, toast, go } = usePortal();
+  const signInLabel = externalSignInLabel(user);
   const [token, setToken] = useState(""),
     [password, setPassword] = useState(""),
     [code, setCode] = useState(""),
@@ -56,17 +57,20 @@ export function AccountPage() {
       <PageTitle
         eyebrow="YOUR IDENTITY, PROTECTED"
         title="账户与安全"
-        description="管理个人身份、邮箱验证与多因素认证。"
+        description={
+          signInLabel
+            ? "查看当前登录方式与工作区权限。"
+            : "管理个人身份、邮箱验证与多因素认证。"
+        }
       />
       <ErrorLine text={error} />
-      <ThemeOptions />
       <section className="p-card p-profile-card">
         <span className="p-profile-avatar">
           {user.name.slice(0, 1).toUpperCase()}
         </span>
         <div>
           <h2>{user.name}</h2>
-          <p>{user.email}</p>
+          <p>{signInLabel || user.email}</p>
         </div>
         <span className="p-tag">{user.role_name}</span>
         <span className="p-profile-state">
@@ -74,216 +78,223 @@ export function AccountPage() {
           当前账户已启用
         </span>
       </section>
-      <div className="p-security-grid">
-        <section className="p-card p-security-card">
-          <div className="p-security-head">
-            <span>
-              <Mail size={23} />
-            </span>
-            <div>
-              <h2>邮箱验证</h2>
-              <p>{user.email}</p>
-            </div>
-            <span
-              className={`p-status ${user.email_verified ? "" : "warning"}`}
-            >
-              {user.email_verified ? "已验证" : "待验证"}
-            </span>
-          </div>
-          {user.email_verified ? (
-            <div className="p-success-note">
-              <CheckCircle2 size={18} />
-              邮箱已验证，你可以按角色权限使用团队功能。
-            </div>
-          ) : (
-            <>
-              <p>验证邮箱以确认账户归属。管理员在邀请成员前需要先完成验证。</p>
-              <div className="p-info">
-                <Mail size={18} />
-                <p>
-                  当前为本地交付模式，系统不会发送邮件。验证令牌写入运行电脑的{" "}
-                  <code>logs/identity/outbox/</code>
-                  ；使用自定义目录时以配置为准。请从本机管理员处获取对应邮箱的令牌，30分钟内有效。
-                </p>
+      <ThemeOptions />
+      {!signInLabel && (
+        <div className="p-security-grid">
+          <section className="p-card p-security-card">
+            <div className="p-security-head">
+              <span>
+                <Mail size={23} />
+              </span>
+              <div>
+                <h2>邮箱验证</h2>
+                <p>{user.email}</p>
               </div>
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void action(async () => {
-                    await api("/auth/email/send", {});
-                    toast("新验证令牌已写入本地发件箱，旧令牌失效");
-                  })
-                }
+              <span
+                className={`p-status ${user.email_verified ? "" : "warning"}`}
               >
-                重新生成验证令牌
-              </Button>
+                {user.email_verified ? "已验证" : "待验证"}
+              </span>
+            </div>
+            {user.email_verified ? (
+              <div className="p-success-note">
+                <CheckCircle2 size={18} />
+                邮箱已验证，你可以按角色权限使用团队功能。
+              </div>
+            ) : (
+              <>
+                <p>
+                  验证邮箱以确认账户归属。管理员在邀请成员前需要先完成验证。
+                </p>
+                <div className="p-info">
+                  <Mail size={18} />
+                  <p>
+                    当前为本地交付模式，系统不会发送邮件。验证令牌写入运行电脑的{" "}
+                    <code>logs/identity/outbox/</code>
+                    ；使用自定义目录时以配置为准。请从本机管理员处获取对应邮箱的令牌，30分钟内有效。
+                  </p>
+                </div>
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void action(async () => {
+                      await api("/auth/email/send", {});
+                      toast("新验证令牌已写入本地发件箱，旧令牌失效");
+                    })
+                  }
+                >
+                  重新生成验证令牌
+                </Button>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void action(async () => {
+                      await api("/auth/email/verify", { token });
+                      await refreshUser();
+                      setToken("");
+                      toast("邮箱验证完成");
+                    });
+                  }}
+                >
+                  <label className="p-field">
+                    验证令牌
+                    <input
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      required
+                      autoComplete="off"
+                      placeholder="粘贴本地发件箱中的 token"
+                    />
+                  </label>
+                  <Button type="submit" primary disabled={busy || !token}>
+                    验证我的邮箱
+                    <ArrowRight size={15} />
+                  </Button>
+                </form>
+              </>
+            )}
+          </section>
+          <section className="p-card p-security-card">
+            <div className="p-security-head">
+              <span>
+                <KeyRound size={23} />
+              </span>
+              <div>
+                <h2>多因素认证（MFA）</h2>
+                <p>密码 + 验证器动态口令</p>
+              </div>
+              <span className={`p-status ${user.mfa_enabled ? "" : "neutral"}`}>
+                {user.mfa_enabled ? "已启用" : "未启用"}
+              </span>
+            </div>
+            <p>
+              使用支持 TOTP 的验证器
+              App，为账户增加一层身份验证。动态口令每30秒更新，同一口令只能使用一次。
+            </p>
+            {user.mfa_enabled && !disabling ? (
+              <>
+                <div className="p-success-note">
+                  <ShieldCheck size={18} />
+                  下次登录时，需要同时提供密码和动态验证码。
+                </div>
+                <button
+                  className="p-text-button p-danger"
+                  onClick={() => {
+                    setDisabling(true);
+                    setPassword("");
+                    setCode("");
+                  }}
+                >
+                  关闭多因素认证
+                </button>
+              </>
+            ) : (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   void action(async () => {
-                    await api("/auth/email/verify", { token });
-                    await refreshUser();
-                    setToken("");
-                    toast("邮箱验证完成");
+                    if (disabling) {
+                      await api("/auth/mfa/disable", { password, code });
+                      toast("MFA 已关闭，现有会话已撤销，请重新登录");
+                      go("/login");
+                    } else if (!secret) {
+                      const data = await api<{ secret: string }>(
+                        "/auth/mfa/setup",
+                        { password },
+                      );
+                      setSecret(data.secret);
+                      setPassword("");
+                      toast("设置密钥已生成，请添加到验证器后输入动态口令");
+                    } else {
+                      await api("/auth/mfa/confirm", { code });
+                      await refreshUser();
+                      setSecret("");
+                      setCode("");
+                      toast("多因素认证已启用");
+                    }
                   });
                 }}
               >
-                <label className="p-field">
-                  验证令牌
-                  <input
-                    value={token}
-                    onChange={(e) => setToken(e.target.value)}
-                    required
-                    autoComplete="off"
-                    placeholder="粘贴本地发件箱中的 token"
-                  />
-                </label>
-                <Button type="submit" primary disabled={busy || !token}>
-                  验证我的邮箱
-                  <ArrowRight size={15} />
-                </Button>
-              </form>
-            </>
-          )}
-        </section>
-        <section className="p-card p-security-card">
-          <div className="p-security-head">
-            <span>
-              <KeyRound size={23} />
-            </span>
-            <div>
-              <h2>多因素认证（MFA）</h2>
-              <p>密码 + 验证器动态口令</p>
-            </div>
-            <span className={`p-status ${user.mfa_enabled ? "" : "neutral"}`}>
-              {user.mfa_enabled ? "已启用" : "未启用"}
-            </span>
-          </div>
-          <p>
-            使用支持 TOTP 的验证器
-            App，为账户增加一层身份验证。动态口令每30秒更新，同一口令只能使用一次。
-          </p>
-          {user.mfa_enabled && !disabling ? (
-            <>
-              <div className="p-success-note">
-                <ShieldCheck size={18} />
-                下次登录时，需要同时提供密码和动态验证码。
-              </div>
-              <button
-                className="p-text-button p-danger"
-                onClick={() => {
-                  setDisabling(true);
-                  setPassword("");
-                  setCode("");
-                }}
-              >
-                关闭多因素认证
-              </button>
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action(async () => {
-                  if (disabling) {
-                    await api("/auth/mfa/disable", { password, code });
-                    toast("MFA 已关闭，现有会话已撤销，请重新登录");
-                    go("/login");
-                  } else if (!secret) {
-                    const data = await api<{ secret: string }>(
-                      "/auth/mfa/setup",
-                      { password },
-                    );
-                    setSecret(data.secret);
-                    setPassword("");
-                    toast("设置密钥已生成，请添加到验证器后输入动态口令");
-                  } else {
-                    await api("/auth/mfa/confirm", { code });
-                    await refreshUser();
-                    setSecret("");
-                    setCode("");
-                    toast("多因素认证已启用");
-                  }
-                });
-              }}
-            >
-              {!secret && (
-                <label className="p-field">
-                  当前密码
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoComplete="current-password"
-                    placeholder="验证是你本人在操作"
-                  />
-                </label>
-              )}
-              {secret && (
-                <div className="p-mfa-secret">
-                  <strong>在验证器中手动添加账户</strong>
-                  <p>类型：基于时间（TOTP） · 6位 · 30秒 · SHA-1</p>
-                  <p>账户：{user.email} · 发行方：AERIS</p>
-                  <code>{secret}</code>
-                  <button
-                    type="button"
-                    className="p-text-button"
-                    onClick={() =>
-                      void navigator.clipboard
-                        .writeText(secret)
-                        .then(() => toast("设置密钥已复制"))
-                        .catch(() => setError("无法自动复制，请手动选择密钥"))
-                    }
-                  >
-                    <Copy size={14} />
-                    复制设置密钥
-                  </button>
-                  <small>请妥善保管验证器；本地版本暂不提供自助恢复码。</small>
-                </div>
-              )}
-              {(secret || disabling) && (
-                <label className="p-field">
-                  验证器动态口令
-                  <input
-                    inputMode="numeric"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    required
-                    autoComplete="one-time-code"
-                    placeholder="6位数字"
-                  />
-                </label>
-              )}
-              <div className="p-inline">
-                <Button primary={!disabling} type="submit" disabled={busy}>
-                  {disabling
-                    ? "验证并关闭 MFA"
-                    : secret
-                      ? "确认并启用 MFA"
-                      : "开始设置 MFA"}
-                  <ArrowRight size={15} />
-                </Button>
-                {(secret || disabling) && (
-                  <Button
-                    disabled={busy}
-                    onClick={() => {
-                      setSecret("");
-                      setDisabling(false);
-                      setCode("");
-                      setPassword("");
-                    }}
-                  >
-                    稍后设置
-                  </Button>
+                {!secret && (
+                  <label className="p-field">
+                    当前密码
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                      placeholder="验证是你本人在操作"
+                    />
+                  </label>
                 )}
-              </div>
-            </form>
-          )}
-        </section>
-      </div>
+                {secret && (
+                  <div className="p-mfa-secret">
+                    <strong>在验证器中手动添加账户</strong>
+                    <p>类型：基于时间（TOTP） · 6位 · 30秒 · SHA-1</p>
+                    <p>账户：{user.email} · 发行方：AERIS</p>
+                    <code>{secret}</code>
+                    <button
+                      type="button"
+                      className="p-text-button"
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(secret)
+                          .then(() => toast("设置密钥已复制"))
+                          .catch(() => setError("无法自动复制，请手动选择密钥"))
+                      }
+                    >
+                      <Copy size={14} />
+                      复制设置密钥
+                    </button>
+                    <small>
+                      请妥善保管验证器；本地版本暂不提供自助恢复码。
+                    </small>
+                  </div>
+                )}
+                {(secret || disabling) && (
+                  <label className="p-field">
+                    验证器动态口令
+                    <input
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      required
+                      autoComplete="one-time-code"
+                      placeholder="6位数字"
+                    />
+                  </label>
+                )}
+                <div className="p-inline">
+                  <Button primary={!disabling} type="submit" disabled={busy}>
+                    {disabling
+                      ? "验证并关闭 MFA"
+                      : secret
+                        ? "确认并启用 MFA"
+                        : "开始设置 MFA"}
+                    <ArrowRight size={15} />
+                  </Button>
+                  {(secret || disabling) && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => {
+                        setSecret("");
+                        setDisabling(false);
+                        setCode("");
+                        setPassword("");
+                      }}
+                    >
+                      稍后设置
+                    </Button>
+                  )}
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
       <section className="p-card p-spaced">
         <div className="p-card-head">
           <div>
@@ -313,6 +324,7 @@ function MemberRow({
   onSaved: () => Promise<void>;
 }) {
   const { toast, user, refreshUser } = usePortal();
+  const signInLabel = externalSignInLabel(member);
   const [role, setRole] = useState(member.role),
     [active, setActive] = useState(member.active),
     [busy, setBusy] = useState(false),
@@ -330,11 +342,13 @@ function MemberRow({
             {member.name}
             {member.id === user.id && <small>你</small>}
           </strong>
-          <p>{member.email}</p>
+          <p>{signInLabel || member.email}</p>
         </div>
       </div>
       <span className="p-member-verified">
-        {member.email_verified ? (
+        {signInLabel ? (
+          "—"
+        ) : member.email_verified ? (
           <>
             <CheckCircle2 size={14} />
             已验证
@@ -449,7 +463,7 @@ export function IdentityPage({ rolesOnly }: { rolesOnly: boolean }) {
           <div className="p-card-head">
             <div>
               <h2>邀请新的团队成员</h2>
-              <p>邀请码绑定目标邮箱，有效期48小时，仅可使用一次。</p>
+              <p>注册链接绑定目标邮箱，有效期 48 小时，仅可使用一次。</p>
             </div>
             <Users size={22} />
           </div>
@@ -470,7 +484,7 @@ export function IdentityPage({ rolesOnly }: { rolesOnly: boolean }) {
               setError("");
               void api("/auth/invitations", { email, role })
                 .then(() => {
-                  toast("邀请已创建，邀请码写入本地身份服务发件箱");
+                  toast("注册链接已写入本地身份服务发件箱");
                   setEmail("");
                 })
                 .catch((e) => setError(message(e)))
@@ -508,12 +522,12 @@ export function IdentityPage({ rolesOnly }: { rolesOnly: boolean }) {
           </form>
           <p className="p-input-hint">
             当前没有配置邮件服务。管理员从本机
-            logs/identity/outbox（或配置目录）获取邀请码，交给对应成员在注册页面填写。系统不会自动发邮件。
+            logs/identity/outbox（或配置目录）获取注册链接并发给对应成员。
           </p>
         </section>
       )}
       {rolesOnly ? (
-        <section className="p-card">
+        <section className="p-card p-ledger">
           <div className="p-card-head">
             <h2>内置角色权限</h2>
             <span className="p-tag">服务端强制校验</span>
@@ -552,7 +566,7 @@ export function IdentityPage({ rolesOnly }: { rolesOnly: boolean }) {
         </section>
       ) : (
         <>
-          <section className="p-card">
+          <section className="p-card p-ledger">
             <div className="p-card-head">
               <div>
                 <h2>
@@ -569,7 +583,7 @@ export function IdentityPage({ rolesOnly }: { rolesOnly: boolean }) {
               <MemberRow key={member.id} member={member} onSaved={load} />
             ))}
           </section>
-          <section className="p-card p-spaced">
+          <section className="p-card p-ledger p-spaced">
             <div className="p-card-head">
               <h2>身份操作记录</h2>
               <ShieldCheck size={19} />

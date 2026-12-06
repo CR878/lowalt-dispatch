@@ -259,8 +259,8 @@ export default function AircraftLibrary({
     <div className="aircraft-page">
       <header className="aircraft-heading">
         <div>
-          <p className="aircraft-eyebrow">AIRCRAFT LIBRARY / 配送平台</p>
-          <h1>为每一次配送，选择合适的机型。</h1>
+          <p className="aircraft-eyebrow">配送资源</p>
+          <h1>配送机型库</h1>
           <p>对照厂家规格，管理自己的测试参数，再将所选机型带入真实航线。</p>
         </div>
         <button
@@ -273,10 +273,12 @@ export default function AircraftLibrary({
       </header>
       <div className="aircraft-topline">
         <span>
-          <Check size={15} /> {aircraft.catalog.length} 款官方来源机型
+          <Check size={15} /> <strong>{aircraft.catalog.length}</strong>{" "}
+          款官方来源机型
         </span>
         <span>
-          <Package size={15} /> {aircraft.custom.length} 款本机测试档案
+          <Package size={15} /> <strong>{aircraft.custom.length}</strong>{" "}
+          款本机测试档案
         </span>
         <span>参数核实日期随来源记录保存</span>
       </div>
@@ -299,16 +301,15 @@ export default function AircraftLibrary({
           {aircraft.loading && <p role="status">正在读取机型资料…</p>}
           {aircraft.error && <p role="alert">{aircraft.error}</p>}
           <div className="aircraft-cards">
-            {aircraft.catalog.map((v, index) => (
+            {aircraft.catalog.map((v) => (
               <article
                 className={`aircraft-card ${aircraft.selected === v.id ? "selected" : ""}`}
                 key={v.id}
                 data-testid={`aircraft-${v.id}`}
               >
                 <div className="aircraft-card-top">
-                  <span className="aircraft-number">0{index + 1}</span>
                   <span className="aircraft-badge">{v.category}</span>
-                  <Plane size={28} strokeWidth={1.3} />
+                  <Plane size={24} strokeWidth={1.6} aria-hidden="true" />
                 </div>
                 <p className="aircraft-maker">
                   {v.manufacturer} / {v.airframe}
@@ -344,6 +345,7 @@ export default function AircraftLibrary({
                 <p className="aircraft-configuration">{v.configuration}</p>
                 <button
                   className={`aircraft-action ${aircraft.selected === v.id ? "chosen" : ""}`}
+                  aria-pressed={aircraft.selected === v.id}
                   onClick={() => {
                     aircraft.select(v.id);
                     setNotice(
@@ -574,7 +576,7 @@ export default function AircraftLibrary({
           )}
         </section>
         <aside className="aircraft-test-panel">
-          <p className="aircraft-eyebrow">QUICK CHECK</p>
+          <p className="aircraft-eyebrow">任务适配</p>
           <h2>机型参数测试</h2>
           <p>
             输入单程距离与载荷，对照规格边界。风场由你设定，结果用于方案测试。

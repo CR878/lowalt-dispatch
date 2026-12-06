@@ -7,6 +7,14 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from services.identity.entry_challenges import (
+    consume_human_challenge,
+    issue_human_challenge,
+    sms_available,
+    sms_provider,
+    sms_send,
+    sms_verify,
+)
 from services.identity.store import PERMISSIONS, ROLE_NAMES
 
 router = APIRouter(prefix="/api/auth", tags=["Identity & access"])
@@ -36,6 +44,8 @@ class Login(Email):
 class Registration(Login):
     name: str = Field(min_length=1, max_length=60)
     invite: str = Field(default="", max_length=200)
+    challenge_id: str = Field(default="", max_length=100)
+    challenge_answer: str = Field(default="", max_length=20)
 
     @field_validator("name")
     @classmethod
@@ -56,6 +66,17 @@ class MfaLogin(Input):
 
 class Code(Input):
     code: str = Field(pattern=r"^\d{6}$")
+
+
+class SmsSend(Input):
+    phone: str = Field(pattern=r"^\+[1-9][0-9]{7,14}$")
+    challenge_id: str = Field(min_length=1, max_length=100)
+    challenge_answer: str = Field(min_length=1, max_length=20)
+
+
+class SmsCheck(Input):
+    verification_id: str = Field(min_length=1, max_length=100)
+    code: str = Field(pattern=r"^[0-9]{4,10}$")
 
 
 class Password(Input):
@@ -88,7 +109,7 @@ def current(request: Request, permission: str | None = None):
     return user
 
 
-def session_response(response: Response, result):
+def session_response(response: Response, result, *, secure: bool | None = None):
     if isinstance(result, dict):
         return result
     token, user = result
@@ -98,7 +119,7 @@ def session_response(response: Response, result):
         max_age=8 * 3600,
         httponly=True,
         samesite="strict",
-        secure=os.getenv("AERIS_COOKIE_SECURE") == "1",
+        secure=os.getenv("AERIS_COOKIE_SECURE") == "1" if secure is None else secure,
         path="/",
     )
     response.headers["Cache-Control"] = "no-store"
@@ -107,7 +128,38 @@ def session_response(response: Response, result):
 
 @router.get("/policy")
 def policy(request: Request):
-    return store(request).policy()
+    result = store(request).policy()
+    return {
+        **result,
+        "sms_enabled": not result["setup_required"] and sms_available(),
+        "human_challenge_required": result["registration"] == "open",
+    }
+
+
+@router.get("/challenge")
+def challenge(request: Request, purpose: Literal["sms", "register"]):
+    return issue_human_challenge(store(request), request.client.host, purpose)
+
+
+@router.post("/sms/send")
+def send_sms(body: SmsSend, request: Request):
+    provider = sms_provider()
+    identity = store(request)
+    if provider is None or identity.policy()["setup_required"]:
+        raise HTTPException(503, "当前工作区尚未启用短信验证")
+    network = request.client.host
+    consume_human_challenge(identity, network, "sms", body.challenge_id, body.challenge_answer)
+    return sms_send(identity, provider, network, body.phone)
+
+
+@router.post("/sms/verify")
+def verify_sms(body: SmsCheck, request: Request, response: Response):
+    provider = sms_provider()
+    if provider is None:
+        raise HTTPException(503, "当前工作区尚未启用短信验证")
+    return session_response(
+        response, sms_verify(store(request), provider, request.client.host, body.verification_id, body.code)
+    )
 
 
 @router.post("/setup")
@@ -118,9 +170,12 @@ def setup(body: Registration, request: Request, response: Response):
 
 @router.post("/register")
 def register(body: Registration, request: Request, response: Response):
-    store(request).rate("register:" + request.client.host)
+    identity = store(request)
+    identity.rate("register:" + request.client.host)
+    if identity.policy()["registration"] == "open":
+        consume_human_challenge(identity, request.client.host, "register", body.challenge_id, body.challenge_answer)
     return session_response(
-        response, store(request).create(body.email, body.name, body.password, invite=body.invite)
+        response, identity.create(body.email, body.name, body.password, invite=body.invite)
     )
 
 

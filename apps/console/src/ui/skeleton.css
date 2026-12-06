@@ -1,0 +1,61 @@
+.ui-skeleton {
+  width: 100%;
+  padding: 24px;
+  color: light-dark(#566780, #afbed4);
+}
+.ui-skeleton-label {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 22px;
+}
+.ui-skeleton-shapes {
+  display: grid;
+  gap: 12px;
+}
+.ui-skeleton-shapes i {
+  display: block;
+  height: 12px;
+  border-radius: 8px;
+  background: light-dark(#e7ecf4, #25334a);
+  animation: ui-breathe 1.8s ease-in-out infinite alternate;
+}
+.ui-skeleton-shapes .ui-skeleton-heading {
+  width: 36%;
+  height: 22px;
+  margin-bottom: 8px;
+}
+.ui-skeleton-shapes > i:nth-child(3) {
+  width: 86%;
+}
+.ui-skeleton-shapes > i:nth-child(4) {
+  width: 64%;
+}
+.ui-skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.ui-skeleton-cards i {
+  height: 120px;
+  border-radius: 16px;
+}
+.ui-skeleton-compact {
+  padding: 12px 0;
+}
+.ui-skeleton-compact .ui-skeleton-label {
+  margin-bottom: 16px;
+}
+@keyframes ui-breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton-shapes i {
+    animation: none;
+  }
+}
+.motion-reduced .ui-skeleton-shapes i {
+  animation: none;
+}

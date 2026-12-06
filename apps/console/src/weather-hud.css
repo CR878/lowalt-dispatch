@@ -1,0 +1,185 @@
+.map-stage > .weather-hud-movable {
+  --weather-ink: var(--ds-ink, light-dark(#28273a, #f5f3ff));
+  --weather-muted: var(--ds-muted, light-dark(#666477, #c0bfcd));
+  --weather-line: var(--ds-line, light-dark(#dedde7, #444351));
+  --weather-soft: var(--ds-soft, light-dark(#efeff5, #2b2a38));
+  --weather-accent: var(--ds-accent, light-dark(#4956d3, #aab0ff));
+  inset: auto;
+  top: 12px;
+  right: var(--weather-right, 12px);
+  display: flex;
+  flex-direction: column;
+  width: min(264px, calc(100% - 20px));
+  max-height: calc(100% - 170px);
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+  color: var(--weather-ink);
+  animation: none;
+}
+
+.map-stage > .weather-hud-movable.collapsed {
+  width: min(227px, calc(100% - 20px));
+}
+
+.map-stage:has(> .terrain-status)
+  > .weather-hud-movable[data-position="default"] {
+  top: 78px;
+}
+
+.map-stage:has(> .perception-card)
+  > .weather-hud-movable[data-position="default"] {
+  --weather-right: var(--weather-sidebar-offset, 105px);
+}
+
+.map-stage > .weather-hud-movable[data-position="moved"] {
+  right: auto;
+  max-height: calc(100% - 20px);
+}
+
+.map-stage > .weather-hud-movable[data-dragging] {
+  z-index: 6;
+}
+
+.weather-hud-movable .weather-hud-head {
+  flex-shrink: 0;
+  gap: 1px;
+  padding: 4px;
+  background: #17171e;
+  border-bottom: 1px solid #373640;
+  color: #f8f7fc;
+}
+
+.weather-hud-movable .weather-hud-grip,
+.weather-hud-movable .weather-hud-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  color: #d9d7e5;
+  border-radius: 7px;
+}
+
+.weather-hud-movable .weather-hud-grip {
+  flex: 1;
+  justify-content: start;
+  gap: 6px;
+  padding-inline: 7px 2px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.weather-hud-movable[data-dragging] .weather-hud-grip {
+  cursor: grabbing;
+}
+
+.weather-hud-movable .weather-hud-actions {
+  position: relative;
+  gap: 0;
+}
+
+.weather-hud-movable .weather-hud-actions button:hover,
+.weather-hud-movable .weather-hud-grip:hover {
+  color: #fff;
+  background: #373644;
+}
+
+.weather-hud-movable :is(button, a):focus-visible {
+  outline: 2px solid var(--weather-accent);
+  outline-offset: -2px;
+}
+
+.weather-hud-movable .weather-hud-head button:focus-visible {
+  outline-color: #bebaff;
+}
+
+.weather-hud-movable .weather-hud-title {
+  min-width: 0;
+  color: #f8f7fc;
+  font-size: 13px;
+  font-weight: 630;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.weather-hud-movable .weather-hud-title > svg {
+  color: #c5c0f8;
+}
+
+.weather-hud-movable .weather-hud-title small {
+  display: block;
+  padding: 0;
+  border: 0;
+  color: #cbc9d7;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.weather-hud-movable .weather-sync {
+  position: absolute;
+  right: 30px;
+  top: 4px;
+  pointer-events: none;
+  color: #c5c0f8;
+}
+
+.weather-hud-movable.collapsed .weather-hud-actions .weather-hud-reset svg {
+  transform: none;
+}
+
+.weather-hud-movable .weather-hud-body {
+  min-height: 0;
+  padding: 8px 11px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.weather-hud-movable
+  :is(.weather-point, .weather-hud-compact, .weather-hud-foot) {
+  border-color: var(--weather-line);
+  color: var(--weather-muted);
+}
+
+.weather-hud-movable .weather-hud-compact {
+  margin-top: 0;
+}
+.weather-hud-movable .weather-point {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.weather-hud-movable .weather-grid > div {
+  border-radius: 9px;
+  background: var(--weather-soft);
+}
+.weather-hud-movable .weather-grid strong {
+  color: var(--weather-ink);
+}
+.weather-hud-movable .weather-hero-main strong {
+  color: var(--weather-accent);
+}
+
+@media (max-width: 700px) {
+  .map-stage > .weather-hud-movable {
+    --weather-right: 72px;
+    --weather-sidebar-offset: 72px;
+    top: 10px;
+    width: min(244px, calc(100% - 20px));
+    max-height: calc(100% - 156px);
+  }
+
+  .map-stage > .weather-hud-movable[data-position="default"] {
+    max-width: calc(100% - 82px);
+  }
+
+  .map-stage:has(> .terrain-status)
+    > .weather-hud-movable[data-position="default"] {
+    top: 67px;
+  }
+}

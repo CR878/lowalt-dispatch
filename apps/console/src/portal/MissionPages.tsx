@@ -284,9 +284,16 @@ export function MissionList() {
           </button>
         </div>
       )}
-      <section className="p-card">
+      <section
+        className="p-card p-ledger p-mission-ledger"
+        aria-label="任务列表"
+      >
+        <div className="p-card-head">
+          <h2>任务列表</h2>
+          <span className="p-tag">{summary?.tasks.length ?? 0} 项任务</span>
+        </div>
         <div className="p-table-toolbar">
-          <div className="p-tabs">
+          <div className="p-tabs" role="group" aria-label="任务状态">
             {[
               ["all", "全部任务"],
               ["active", "执行中"],
@@ -295,6 +302,7 @@ export function MissionList() {
               <button
                 key={value}
                 onClick={() => setTab(value)}
+                aria-pressed={tab === value}
                 className={tab === value ? "active" : ""}
               >
                 {label}
@@ -337,7 +345,7 @@ export function MissionList() {
         )}
       </section>
       {!!summary?.planning_tasks.length && (
-        <section className="p-card p-spaced">
+        <section className="p-card p-ledger p-spaced">
           <div className="p-card-head">
             <h2>自定义航线规划</h2>
             <span className="p-tag">规划 API</span>
@@ -586,11 +594,15 @@ export function MissionWizard() {
       {step === 0 && (
         <div className="p-wizard-columns">
           <section className="p-card p-form-card">
-            <p className="p-kicker">STEP 01 / DEFINE</p>
-            <h2>从哪一种任务开始？</h2>
-            <p className="p-description">
-              初次使用建议选择场景联调，体验完整任务链路。
-            </p>
+            <header className="p-card-head p-inset-card-head">
+              <div>
+                <p className="p-kicker">STEP 01 / DEFINE</p>
+                <h2>从哪一种任务开始？</h2>
+                <p className="p-description">
+                  初次使用建议选择场景联调，体验完整任务链路。
+                </p>
+              </div>
+            </header>
             <div className="p-choice-grid">
               {[
                 {
@@ -738,11 +750,15 @@ export function MissionWizard() {
       {step === 1 && (
         <div className="p-wizard-columns">
           <section className="p-card p-form-card">
-            <p className="p-kicker">STEP 02 / REVIEW</p>
-            <h2>确认这一次任务的边界。</h2>
-            <p className="p-description">
-              上一步的信息已锁定，返回编辑会重新生成待审记录。
-            </p>
+            <header className="p-card-head p-inset-card-head">
+              <div>
+                <p className="p-kicker">STEP 02 / REVIEW</p>
+                <h2>确认这一次任务的边界。</h2>
+                <p className="p-description">
+                  上一步的信息已锁定，返回编辑会重新生成待审记录。
+                </p>
+              </div>
+            </header>
             <div className="p-review-summary">
               <div>
                 <span>任务类型</span>
@@ -1328,7 +1344,7 @@ export function TaskDetail({
               )}
             </aside>
           </div>
-          <section className="p-card p-spaced">
+          <section className="p-card p-ledger p-spaced">
             <div className="p-card-head">
               <div>
                 <h2>{planning ? "历次规划版本" : "工具调用与事件流"}</h2>

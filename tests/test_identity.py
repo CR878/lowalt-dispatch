@@ -45,7 +45,14 @@ def verify(client):
 
 def invite(client, role="observer", email="guest@example.com"):
     assert client.post("/api/auth/invitations", json={"email": email, "role": role}).status_code == 200
-    return outbox(client, "invite", email)
+    token = outbox(client, "invite", email)
+    records = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in client.app.state.identity.root.joinpath("outbox").glob("*.json")
+    ]
+    sent = next(record for record in records if record["token"] == token)
+    assert sent["registration_path"] == f"/register?invite={token}"
+    return token
 
 
 def test_anonymous_and_csrf_protection(client):
@@ -180,4 +187,78 @@ def test_open_registration_cannot_choose_elevated_role(client, monkeypatch):
     monkeypatch.setenv("AERIS_REGISTRATION", "open")
     data = {"email": "open@example.com", "name": "Open", "password": "PilotTest2026"}
     assert client.post("/api/auth/register", json={**data, "role": "admin"}).status_code == 422
+    assert client.post("/api/auth/register", json=data).status_code == 422
+    data.update(human_answer(client, monkeypatch, "register"))
     assert client.post("/api/auth/register", json=data).json()["user"]["role"] == "observer"
+    assert client.post("/api/auth/register", json={**data, "email": "next@example.com"}).status_code == 422
+
+
+def human_answer(client, monkeypatch, purpose):
+    from services.identity import entry_challenges
+
+    captured = []
+    render = entry_challenges._challenge_image
+
+    def capture(answer):
+        captured.append(answer)
+        return render(answer)
+
+    with monkeypatch.context() as probing:
+        probing.setattr(entry_challenges, "_challenge_image", capture)
+        result = client.get("/api/auth/challenge", params={"purpose": purpose})
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json()["image_url"].startswith("data:image/")
+    return {"challenge_id": result.json()["challenge_id"], "challenge_answer": captured[0]}
+
+
+def test_challenge_purpose_and_sms_session_are_verified(client, monkeypatch):
+    from services.identity.entry_challenges import TwilioVerify
+
+    for name, value in {
+        "AERIS_SMS_TWILIO_ACCOUNT_SID": "AC" + "a" * 32,
+        "AERIS_SMS_TWILIO_AUTH_TOKEN": "test-only-provider-token",
+        "AERIS_SMS_TWILIO_VERIFY_SERVICE_SID": "VA" + "b" * 32,
+        "AERIS_REGISTRATION": "open",
+    }.items():
+        monkeypatch.setenv(name, value)
+    sid = "VE" + "c" * 32
+    calls = []
+
+    def provider_request(provider, endpoint, data):
+        calls.append((endpoint, data))
+        if endpoint == "Verifications":
+            return {"sid": sid, "status": "pending"}
+        if data == {"VerificationSid": sid, "Code": "123456"}:
+            return {"sid": sid, "status": "approved"}
+        return {"sid": sid, "status": "pending"}
+
+    monkeypatch.setattr(TwilioVerify, "_request", provider_request)
+    assert not client.get("/api/auth/policy").json()["sms_enabled"]
+    setup(client)
+    assert client.get("/api/auth/policy").json()["sms_enabled"]
+    assert client.post("/api/auth/logout", json={}).status_code == 200
+    phone = "+8613800138000"
+    assert (
+        client.post(
+            "/api/auth/sms/send", json={"phone": phone, **human_answer(client, monkeypatch, "register")}
+        ).status_code
+        == 422
+    )
+    assert not calls
+    payload = {"phone": phone, **human_answer(client, monkeypatch, "sms")}
+    response = client.post("/api/auth/sms/send", json=payload)
+    assert response.status_code == 200
+    assert response.json()["retry_after"] == 60
+    assert client.post("/api/auth/sms/send", json=payload).status_code == 422
+    assert calls == [("Verifications", {"To": phone, "Channel": "sms"})]
+    check = {"verification_id": response.json()["verification_id"]}
+    assert client.post("/api/auth/sms/verify", json={**check, "code": "000000"}).status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
+    verified = client.post("/api/auth/sms/verify", json={**check, "code": "123456"})
+    assert verified.status_code == 200
+    assert verified.json()["user"]["role"] == "observer"
+    assert verified.json()["user"]["sign_in_method"] == "sms"
+    assert client.get("/api/auth/me").json()["user"]["sign_in_method"] == "sms"
+    assert client.post("/api/auth/email/send", json={}).status_code == 403
+    assert client.post("/api/auth/sms/verify", json={**check, "code": "123456"}).status_code == 401

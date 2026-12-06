@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Skeleton } from "../ui/Skeleton";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -729,12 +730,7 @@ export default function Assistant(props: Props) {
                 </div>
               )}
               {message.state === "pending" && (
-                <div className="assistant-thinking">
-                  <i />
-                  <i />
-                  <i />
-                  <span>正在根据工具结果处理</span>
-                </div>
+                <Skeleton compact label="正在根据工具结果处理" />
               )}
               {message.state === "error" && (
                 <button

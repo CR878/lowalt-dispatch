@@ -1,0 +1,122 @@
+.home-field-videos {
+  padding: clamp(68px, 9vw, 128px) clamp(20px, 5vw, 72px);
+  background: var(--ds-canvas, light-dark(#f5f6f5, #111214));
+  color: var(--ds-ink, light-dark(#191d1e, #eeefec));
+}
+
+.home-field-videos-inner {
+  margin-inline: auto;
+  max-width: 1296px;
+}
+
+.home-field-videos-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 16px 36px;
+  padding-block: 24px 30px;
+  border-top: 1px solid var(--ds-line, light-dark(#d9dedc, #303333));
+}
+
+.home-field-videos-heading h2 {
+  font-size: clamp(38px, 6vw, 76px);
+  font-weight: 660;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+}
+
+.home-field-videos-heading p {
+  max-width: 24em;
+  color: var(--ds-muted, light-dark(#565e5d, #abb4b2));
+  font-size: clamp(14px, 1.5vw, 18px);
+  line-height: 1.65;
+}
+
+.home-field-videos-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 58px);
+  margin-top: clamp(16px, 2vw, 28px);
+}
+
+.home-field-video {
+  min-width: 0;
+}
+
+.home-field-video:nth-child(2) {
+  margin-top: clamp(28px, 5vw, 72px);
+}
+
+.home-field-video-media {
+  overflow: hidden;
+  border: 1px solid var(--ds-line, light-dark(#d9dedc, #303333));
+  border-radius: clamp(15px, 2.3vw, 30px);
+  background: var(--ds-surface, light-dark(#fff, #191c1e));
+  box-shadow: 0 12px 32px light-dark(#282e3116, #04050655);
+}
+
+.home-field-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--ds-soft, light-dark(#e8eae6, #232628));
+  pointer-events: none;
+}
+
+.home-field-video:nth-child(2) video {
+  aspect-ratio: 16 / 11;
+}
+
+.home-field-video-info {
+  padding: clamp(18px, 2.6vw, 28px) 0 0;
+}
+
+.home-field-video-category {
+  color: var(--ds-muted, light-dark(#565e5d, #abb4b2));
+  font-family: var(--ds-mono, monospace);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.home-field-video-info h3 {
+  margin-block: 9px;
+  font-size: clamp(21px, 2.5vw, 38px);
+  letter-spacing: -0.028em;
+  line-height: 1.22;
+}
+
+.home-field-video:nth-child(2) h3 {
+  font-size: clamp(21px, 2vw, 30px);
+}
+
+.home-field-video-info h3 + p {
+  color: var(--ds-muted, light-dark(#565e5d, #abb4b2));
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+@media (max-width: 760px) {
+  .home-field-videos-heading,
+  .home-field-videos-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-field-videos-heading {
+    padding-bottom: 12px;
+  }
+
+  .home-field-videos-grid {
+    row-gap: 28px;
+  }
+
+  .home-field-video:nth-child(2) {
+    margin-top: 0;
+  }
+
+  .home-field-video:nth-child(2) video {
+    aspect-ratio: 16 / 10;
+  }
+}

@@ -1,6 +1,7 @@
 export type User = {
   id: string;
   email: string;
+  sign_in_method?: "email" | "sms" | "wechat" | "qq";
   name: string;
   role: string;
   role_name: string;
@@ -9,10 +10,21 @@ export type User = {
   mfa_enabled: boolean;
   permissions: string[];
 };
+const signInLabels = {
+  sms: "手机验证码登录",
+  wechat: "微信授权登录",
+  qq: "QQ 授权登录",
+};
+export function externalSignInLabel(user: User) {
+  const method = user.sign_in_method;
+  return method && method !== "email" ? signInLabels[method] : "";
+}
 export type Policy = {
   setup_required: boolean;
   registration: "invite" | "open" | "closed";
   email_delivery: string;
+  sms_enabled?: boolean;
+  human_challenge_required?: boolean;
 };
 export type Position = {
   x_m: number;

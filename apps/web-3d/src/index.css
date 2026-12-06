@@ -1,6 +1,7 @@
 :root {
-  color: #e8e8e8;
-  background: #161616;
+  color-scheme: dark;
+  color: #f2f2f8;
+  background: #171721;
   font-family: "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;

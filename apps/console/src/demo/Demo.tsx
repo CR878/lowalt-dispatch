@@ -452,9 +452,10 @@ export default function Demo() {
           </ol>
         </aside>
       </div>
-      <footer className="demo-controls">
+      <footer className="demo-controls" aria-label="回放控制">
         <div className="demo-play-actions">
           <button
+            className="demo-transport-primary"
             aria-label={playing ? "暂停" : "播放"}
             disabled={!confirmed || evidenceCase === "contrast"}
             onClick={() => {
@@ -468,7 +469,9 @@ export default function Demo() {
           <button aria-label="重置" onClick={reset}>
             <RotateCcw size={19} />
           </button>
-          <time>{timeLabel(time)} / 03:00</time>
+          <time>
+            <strong>{timeLabel(time)}</strong> / 03:00
+          </time>
           <button
             className="demo-capture-button"
             onClick={() => setCapture(true)}
@@ -492,6 +495,7 @@ export default function Demo() {
               key={chapter.time}
               disabled={!confirmed}
               data-current={chapter === frame.chapter}
+              aria-current={chapter === frame.chapter ? "step" : undefined}
               onClick={() => seek(chapter.time)}
             >
               {chapter.title}

@@ -1,0 +1,485 @@
+.aeris-home {
+  --showcase-gold: #ffe27b;
+  --showcase-paper: light-dark(#f5f7f7, #131b22);
+  --showcase-ink: light-dark(#1d2a34, #eaf1f3);
+  --showcase-muted: light-dark(#566872, #acbec6);
+  background: var(--showcase-paper);
+}
+
+.aeris-home .l-section-heading h2 {
+  margin: 0;
+  color: var(--showcase-ink);
+  font-size: clamp(29px, 4.2vw, 58px);
+  font-weight: 690;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.aeris-home .l-section-heading > div > p:last-child:not(.l-eyebrow) {
+  margin-top: 15px;
+  color: var(--showcase-muted);
+  font-size: clamp(14px, 1.4vw, 17px);
+  line-height: 1.65;
+}
+.aeris-home .l-feature-card {
+  --feature-accent: light-dark(#397b78, #a3d7d1);
+  border-color: light-dark(#dce8e6, #304147);
+  background: light-dark(#ffffffdc, #1c2a31);
+}
+.aeris-home .l-feature-card .l-feature-visual {
+  background: radial-gradient(
+    ellipse at center,
+    light-dark(#ecf7f3, #284047),
+    light-dark(#e6eeee, #233039)
+  );
+  color: var(--feature-accent);
+}
+.aeris-home .l-feature-card .l-feature-visual > svg {
+  color: var(--feature-accent);
+}
+.aeris-home .l-feature-card .l-feature-text h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--showcase-ink);
+  font-size: clamp(19px, 2.4vw, 34px);
+  font-weight: 650;
+  margin-block: 0 13px;
+}
+.aeris-home .l-feature-card .l-feature-text h3 > svg {
+  color: var(--feature-accent);
+  transition: translate 0.4s var(--ui-spring);
+}
+.aeris-home .l-feature-card:hover .l-feature-text h3 > svg {
+  translate: 4px 0;
+}
+.aeris-home .l-feature-card .l-feature-text p {
+  color: var(--showcase-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.aeris-home .l-scenarios {
+  background: light-dark(#edf3f2, #18252c);
+  border-color: light-dark(#e0eae8, #2c3d45);
+}
+.aeris-home :is(.l-workflow-card, .l-scenario-panel, .l-bottom-note) {
+  border-color: light-dark(#dce8e6, #304147);
+  box-shadow: 0 10px 32px light-dark(#273b3c09, #0002);
+}
+.aeris-home .l-workflow-card {
+  background: light-dark(#ffffffc9, #202e36);
+}
+.aeris-home .l-workflow-card h3 {
+  color: var(--showcase-ink);
+  font-size: clamp(16px, 1.65vw, 23px);
+}
+.aeris-home .l-workflow-card p {
+  color: var(--showcase-muted);
+  font-size: 14px;
+}
+.aeris-home .l-bottom-note {
+  background: light-dark(#e9f2ef, #22343a);
+}
+
+@media (max-width: 700px) {
+  .aeris-home .l-feature-card .l-feature-text p {
+    font-size: 13px;
+  }
+  .aeris-home .l-feature-card .l-feature-text h3 {
+    font-size: clamp(15px, 4.2vw, 24px);
+  }
+  .aeris-home .l-feature-card .l-feature-text h3 > svg {
+    width: 16px;
+  }
+}
+
+.aeris-home .l-header {
+  height: 64px;
+  z-index: 60;
+  background: light-dark(#ffffffdb, #14181ee6);
+  border-color: light-dark(#17212e15, #ffffff15);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+
+@supports (mask-image: linear-gradient(black, transparent)) {
+  .aeris-home .l-header::after {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    height: 28px;
+    content: "";
+    pointer-events: none;
+    backdrop-filter: blur(16px) saturate(120%);
+    mask-image: linear-gradient(#000b, transparent);
+  }
+}
+
+.aeris-home .l-header-inner {
+  padding-inline: clamp(20px, 4vw, 56px);
+}
+.aeris-home .l-header :is(a, button),
+.aeris-home .l-footer :is(a, button),
+.aeris-home .l-scenario-copy > button,
+.aeris-home .l-workflow .l-section-heading > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.aeris-home .l-account {
+  gap: clamp(6px, 1.4vw, 20px);
+}
+.aeris-home .l-account .theme-toggle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.aeris-home .l-account .l-outline {
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+.aeris-home .l-header nav :is(a, button) {
+  font-size: 13px;
+}
+.aeris-home .l-marquee-heading button {
+  width: 44px;
+  height: 44px;
+}
+
+.l-showcase {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  color: #f7f8fa;
+  background:
+    radial-gradient(ellipse at 87% 62%, #21323c, transparent 55%),
+    linear-gradient(105deg, #0b1017 14%, #101925 58%, #0b1119);
+}
+.l-showcase-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(345px, 0.73fr) minmax(0, 1.27fr);
+  align-items: center;
+  width: min(calc(100% - 2 * clamp(20px, 6vw, 108px)), 1440px);
+  min-height: clamp(600px, 78svh, 850px);
+  margin-inline: auto;
+}
+
+.l-showcase-copy {
+  position: relative;
+  z-index: 3;
+  padding-block: 44px;
+}
+.l-showcase-copy > h1 {
+  margin: 0;
+  color: #f9f9fb;
+  font-size: clamp(54px, 6.6vw, 110px);
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+  font-weight: 720;
+}
+.l-showcase-copy > h1 span {
+  display: block;
+  color: #a8f3d9;
+  background: linear-gradient(96deg, #e5ffda 2%, #7cebd2 51%, #6bcdd1);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.l-showcase-copy > p {
+  max-width: 22em;
+  margin-block: 27px 30px;
+  color: #bccbd6;
+  font-size: clamp(15px, 1.55vw, 21px);
+  line-height: 1.8;
+}
+.l-showcase-visual {
+  position: relative;
+  isolation: isolate;
+  height: clamp(520px, 72svh, 770px);
+  margin-inline: -10% -9%;
+}
+.l-showcase-light {
+  position: absolute;
+  z-index: -2;
+  inset: -6% -10% -3% -8%;
+  background: radial-gradient(
+    ellipse at 56% 50%,
+    #9dbcc666 0,
+    #4d748859 30%,
+    #24596c29 48%,
+    transparent 72%
+  );
+  animation: showcase-light 9s ease-in-out infinite alternate;
+}
+.l-showcase-terrain {
+  position: absolute;
+  z-index: -1;
+  inset: 23% -8% -2% -11%;
+  opacity: 0.54;
+  transform: perspective(540px) rotateX(56deg) rotateZ(-15deg) scale(1.15);
+  background-image:
+    linear-gradient(#7ee9ce35 1px, transparent 1px),
+    linear-gradient(90deg, #7ee9ce35 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(ellipse at 55% 62%, black 7%, transparent 68%);
+}
+.l-showcase-wave {
+  position: absolute;
+  z-index: -1;
+  inset: 45% 0 21% 3%;
+  border: 1px solid #74e8ce70;
+  border-radius: 50%;
+  transform: rotate(-13deg);
+  box-shadow:
+    0 0 32px #55ebc518,
+    inset 0 0 32px #55ebc518;
+  mask-image: linear-gradient(
+    85deg,
+    transparent 4%,
+    black 23%,
+    black 67%,
+    transparent 96%
+  );
+}
+.l-showcase-wave::before {
+  position: absolute;
+  inset: 10%;
+  border: 1px dashed #9ff3e473;
+  border-radius: inherit;
+  content: "";
+  animation: showcase-wave 4.8s ease-out infinite;
+}
+.l-showcase-wave::after {
+  position: absolute;
+  inset: auto auto 6% 23%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d9ffe6;
+  box-shadow:
+    0 0 20px 5px #68f4c890,
+    0 0 0 7px #68f4c820;
+  content: "";
+  animation: showcase-signal 4.8s ease-in-out infinite;
+}
+.l-showcase-stage {
+  position: absolute;
+  inset: 3% -5% 11% 0;
+}
+@keyframes showcase-light {
+  to {
+    transform: translate(4%, -3%) scale(1.07);
+    opacity: 0.7;
+  }
+}
+@keyframes showcase-wave {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+  30% {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+    scale: 1.2;
+  }
+}
+@keyframes showcase-signal {
+  50% {
+    opacity: 0.4;
+  }
+}
+.aeris-home[data-motion="reduced"] .l-showcase-wave::before,
+.aeris-home[data-motion="reduced"] .l-showcase-wave::after {
+  animation: none;
+}
+.l-showcase-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.aeris-home .l-showcase-actions > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  min-height: 52px;
+  min-width: 164px;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.aeris-home .l-showcase-actions .l-showcase-primary {
+  color: #211b0d;
+  background: var(--showcase-gold);
+  box-shadow:
+    0 8px 28px #ffd96629,
+    inset 0 1px #fff9d8;
+}
+.aeris-home .l-showcase-actions .l-showcase-primary:hover {
+  background: #ffeb9d;
+  box-shadow: 0 10px 34px #ffd96647;
+}
+.aeris-home .l-showcase-actions .l-showcase-secondary {
+  color: #f4f5f8;
+  border-color: #dce5ff48;
+  background: #f5f7ff15;
+  backdrop-filter: blur(16px) saturate(125%);
+  box-shadow: none;
+}
+.aeris-home .l-showcase-actions .l-showcase-secondary:hover {
+  background: #f5f7ff25;
+}
+.l-showcase-meta {
+  position: absolute;
+  z-index: 2;
+  inset: auto 8% 3% auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.l-showcase-meta > p {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: #b9bfca;
+  font-size: 12px;
+}
+.l-showcase-motion {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #f4f5f8;
+  border: 1px solid #c9d2e044;
+  border-radius: 50%;
+  background: #151920b0;
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+.l-showcase-motion:hover {
+  background: #38404d;
+}
+.aeris-home[data-motion="reduced"] .l-showcase-motion {
+  visibility: hidden;
+}
+.aeris-home .l-scenario-panel > div {
+  animation: ui-spring-enter 0.55s var(--ui-spring) both;
+}
+.aeris-home .l-scenario-copy details {
+  margin-block: 14px;
+}
+.aeris-home .l-scenario-copy summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.aeris-home .l-scenario-copy summary::-webkit-details-marker {
+  display: none;
+}
+.aeris-home .l-scenario-copy summary > svg {
+  transition: rotate 0.5s var(--ui-spring);
+}
+.aeris-home .l-scenario-copy details[open] summary > svg {
+  rotate: 90deg;
+}
+.aeris-home .l-scenario-copy .l-scenario-tags {
+  margin-block: 2px 8px;
+}
+.aeris-home .l-scenario-copy details[open] .l-scenario-tags {
+  animation: ui-spring-enter 0.52s var(--ui-spring) both;
+}
+.aeris-home .l-footer > div > a {
+  font-size: 12px;
+}
+
+@media (max-width: 850px) {
+  .aeris-home .l-header nav {
+    gap: 15px;
+  }
+  .l-showcase-inner {
+    grid-template-columns: minmax(290px, 0.9fr) minmax(0, 1.1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .l-showcase-inner {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .l-showcase-copy {
+    padding-block: 40px 0;
+  }
+  .l-showcase-copy > h1 {
+    font-size: clamp(47px, 11vw, 68px);
+  }
+  .l-showcase-copy > p {
+    margin-block: 18px 21px;
+  }
+  .l-showcase-visual {
+    height: clamp(300px, 88vw, 460px);
+    margin: -14px -11% 0 -10%;
+  }
+  .l-showcase-stage {
+    inset: 0 -5% 10% 3%;
+  }
+  .l-showcase-meta {
+    inset: auto 9% 3% auto;
+  }
+  .aeris-home .l-showcase-actions {
+    gap: 8px;
+    width: 100%;
+  }
+  .aeris-home .l-showcase-actions > :is(a, button) {
+    min-width: 0;
+    padding-inline: 13px;
+    font-size: 13px;
+    min-height: 48px;
+    gap: 7px;
+  }
+  .aeris-home .l-footer > div {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 370px) {
+  .aeris-home .l-header-inner {
+    padding-inline: 14px;
+    gap: 8px;
+  }
+  .aeris-home .l-brand {
+    gap: 6px;
+  }
+  .aeris-home .l-brand strong {
+    font-size: 19px;
+  }
+  .aeris-home .l-account {
+    gap: 4px;
+  }
+  .aeris-home .l-account > button:not(.theme-toggle) > svg {
+    display: none;
+  }
+  .aeris-home .l-account .l-outline {
+    display: inline-flex;
+    padding-inline: 9px;
+  }
+}

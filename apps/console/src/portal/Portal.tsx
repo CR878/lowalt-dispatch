@@ -1,4 +1,5 @@
 import Landing from "./LandingPage";
+import { Skeleton } from "../ui/Skeleton";
 import {
   createContext,
   lazy,
@@ -28,16 +29,21 @@ import {
   LayoutDashboard,
   LoaderCircle,
   LogOut,
+  Mail,
   Map,
   Menu,
+  MessageCircle,
+  MessagesSquare,
   Orbit,
   PanelLeftClose,
   Plus,
   Radio,
+  RefreshCw,
   Route,
   Search,
   Settings2,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Users,
   X,
@@ -46,6 +52,7 @@ import {
   api,
   ApiError,
   downloadJson,
+  externalSignInLabel,
   message,
   safeTarget,
   stateLabel,
@@ -187,9 +194,8 @@ export function ErrorLine({ text }: { text: string }) {
 }
 export function Loading() {
   return (
-    <div className="p-loading" role="status">
-      <LoaderCircle className="p-spin" size={22} />
-      正在连接工作区…
+    <div className="p-loading">
+      <Skeleton label="正在连接工作区…" />
     </div>
   );
 }
@@ -288,6 +294,34 @@ function Brand({ go }: { go: (path: string) => void }) {
   );
 }
 
+const authProviders = [
+  { id: "wechat", label: "微信", icon: MessagesSquare },
+  { id: "qq", label: "QQ", icon: MessageCircle },
+] as const;
+
+type ProviderState = Record<
+  (typeof authProviders)[number]["id"],
+  { configured: boolean; registration: boolean }
+>;
+type HumanChallenge = { challenge_id: string; image_url: string };
+type AuthResult = { mfa_required?: boolean; challenge?: string };
+type SmsVerification = {
+  verification_id: string;
+  retry_after: number;
+  expires_in: number;
+};
+
+const oauthErrors: Record<string, string> = {
+  unavailable: "此授权方式尚未启用。",
+  cancelled: "授权已取消，可以重新发起。",
+  invalid_state: "本次授权已过期，请重新发起。",
+  failed: "授权失败，请重试。",
+  account_missing: "此授权账户尚未注册，请先创建账户。",
+  registration_closed: "当前工作区暂未开放此授权注册方式。",
+  disabled: "此账户已停用，请联系工作区管理员。",
+  mfa_required: "此账户需要验证器，请使用邮箱和密码登录。",
+};
+
 function AuthPage({
   path,
   go,
@@ -301,38 +335,172 @@ function AuthPage({
 }) {
   const setup = !!policy?.setup_required;
   const register = path.startsWith("/register") || setup;
+  const query = new URLSearchParams(path.split("?")[1]);
+  const target = safeTarget(query.get("next"));
+  const invite = query.get("invite") || "";
+  const registrationBlocked =
+    register &&
+    !setup &&
+    (policy?.registration === "closed" ||
+      (policy?.registration === "invite" && !invite));
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
     [name, setName] = useState(""),
-    [invite, setInvite] = useState(
-      new URLSearchParams(location.search).get("invite") || "",
-    ),
     [code, setCode] = useState(""),
     [challenge, setChallenge] = useState(""),
     [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const target = safeTarget(new URLSearchParams(location.search).get("next"));
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+    [busy, setBusy] = useState(false),
+    [method, setMethod] = useState<"email" | "sms">("email"),
+    [providers, setProviders] = useState<ProviderState | null | undefined>(),
+    [phone, setPhone] = useState(""),
+    [smsCode, setSmsCode] = useState(""),
+    [verification, setVerification] = useState<SmsVerification | null>(null),
+    [remaining, setRemaining] = useState(0),
+    [human, setHuman] = useState<HumanChallenge | null>(null),
+    [humanAnswer, setHumanAnswer] = useState(""),
+    [humanError, setHumanError] = useState(""),
+    [humanVersion, setHumanVersion] = useState(0);
+  const sms = method === "sms";
+  const showMethods = !!policy && !setup && !challenge;
+  const smsUnavailable =
+    !policy?.sms_enabled || (register && policy.registration !== "open");
+  const purpose =
+    challenge || registrationBlocked || setup
+      ? null
+      : sms
+        ? !smsUnavailable && !verification
+          ? "sms"
+          : null
+        : register && policy?.human_challenge_required
+          ? "register"
+          : null;
+  const oauthError = query.get("oauth_error");
+  const displayedError =
+    error ||
+    (oauthError &&
+      (Object.hasOwn(oauthErrors, oauthError)
+        ? oauthErrors[oauthError]
+        : oauthErrors.failed)) ||
+    "";
+
+  useEffect(() => {
+    if (!showMethods) return;
+    const request = new AbortController();
+    api<ProviderState>(
+      "/auth/oauth/providers",
+      undefined,
+      undefined,
+      request.signal,
+    )
+      .then((value) => {
+        if (!request.signal.aborted) setProviders(value);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setProviders(null);
+      });
+    return () => request.abort();
+  }, [showMethods]);
+
+  useEffect(() => {
+    setHuman(null);
+    setHumanAnswer("");
+    setHumanError("");
+    if (!purpose) return;
+    const request = new AbortController();
+    api<HumanChallenge>(
+      "/auth/challenge?purpose=" + purpose,
+      undefined,
+      undefined,
+      request.signal,
+    )
+      .then((value) => {
+        if (!request.signal.aborted) setHuman(value);
+      })
+      .catch((reason) => {
+        if (!request.signal.aborted) setHumanError(message(reason));
+      });
+    return () => request.abort();
+  }, [purpose, humanVersion]);
+
+  useEffect(() => {
+    if (!verification) return;
+    const now = Date.now();
+    const canResendAt = now + verification.retry_after * 1000;
+    const expiresAt = now + verification.expires_in * 1000;
+    const update = () => {
+      const time = Date.now();
+      setRemaining(Math.max(0, Math.ceil((canResendAt - time) / 1000)));
+      if (time >= expiresAt) {
+        setVerification(null);
+        setSmsCode("");
+        setError("短信验证码已过期，请重新获取。");
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [verification]);
+
+  function refreshHuman() {
+    setHuman(null);
+    setHumanAnswer("");
+    setHumanError("");
+    setHumanVersion((value) => value + 1);
+  }
+
+  function clearError() {
+    setError("");
+    if (oauthError) go("/login?next=" + encodeURIComponent(target));
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || registrationBlocked || (purpose && !human)) return;
     setBusy(true);
     setError("");
+    const humanFields =
+      purpose && human
+        ? { challenge_id: human.challenge_id, challenge_answer: humanAnswer }
+        : {};
     try {
-      const value = await api<{ mfa_required: boolean; challenge?: string }>(
-        challenge
-          ? "/auth/mfa/login"
-          : setup
-            ? "/auth/setup"
-            : register
-              ? "/auth/register"
-              : "/auth/login",
-        challenge
-          ? { challenge, code }
-          : register
-            ? { email, password, name, invite }
-            : { email, password },
-      );
-      if (value.mfa_required) {
-        setChallenge(value.challenge!);
+      if (!challenge && sms && !verification) {
+        const number = phone.replace(/[\s()-]/g, "");
+        const normalized = /^1[0-9]{10}$/.test(number)
+          ? "+86" + number
+          : number;
+        if (!/^\+[1-9][0-9]{7,14}$/.test(normalized)) {
+          setError("请输入有效手机号，国际号码需包含国家区号。");
+          return;
+        }
+        const sent = await api<SmsVerification>("/auth/sms/send", {
+          phone: normalized,
+          ...humanFields,
+        });
+        setRemaining(sent.retry_after);
+        setVerification(sent);
+        return;
+      }
+      let value: AuthResult;
+      if (challenge) {
+        value = await api("/auth/mfa/login", { challenge, code });
+      } else if (sms && verification) {
+        value = await api("/auth/sms/verify", {
+          verification_id: verification.verification_id,
+          code: smsCode,
+        });
+      } else if (register) {
+        value = await api(setup ? "/auth/setup" : "/auth/register", {
+          email,
+          password,
+          name,
+          ...(!setup && invite ? { invite } : {}),
+          ...humanFields,
+        });
+      } else {
+        value = await api("/auth/login", { email, password });
+      }
+      if (value.mfa_required && value.challenge) {
+        setChallenge(value.challenge);
         setPassword("");
       } else {
         await refresh();
@@ -340,10 +508,34 @@ function AuthPage({
       }
     } catch (e) {
       setError(message(e));
+      if (purpose) refreshHuman();
     } finally {
       setBusy(false);
     }
   }
+  const heading = challenge
+    ? "验证你的身份"
+    : setup
+      ? "创建团队工作区"
+      : register
+        ? "创建账户"
+        : "欢迎回来";
+  const description = challenge
+    ? "输入验证器 App 中的 6 位动态验证码。"
+    : setup
+      ? "设置第一位工作区管理员。"
+      : register
+        ? "创建账户，进入 AERIS 配送工作区。"
+        : "登录 AERIS，继续你的配送任务。";
+  const submitLabel = challenge
+    ? "验证并进入工作区"
+    : setup
+      ? "创建工作区"
+      : sms && !verification
+        ? "获取短信验证码"
+        : register
+          ? "创建账户"
+          : "登录工作区";
   return (
     <div className="p-auth">
       <header>
@@ -355,55 +547,56 @@ function AuthPage({
         </button>
       </header>
       <main>
-        <aside className="p-auth-story">
-          <span className="p-kicker">A CLEARER WAY TO FLY</span>
-          <h1>
-            每一个可靠的任务，
-            <br />
-            从安全连接开始。
-          </h1>
-          <p>
-            在一个清晰的工作区里，
-            <br />
-            让任务、团队与决策保持同步。
-          </p>
-          <div className="p-auth-graphic">
-            <Orbit size={160} strokeWidth={0.55} />
-            <span>
-              <ShieldCheck size={26} />
-            </span>
-          </div>
-          <small>LOCAL FIRST. TEAM READY.</small>
+        <aside className="p-auth-story" aria-label="关于 AERIS">
+          <p className="p-auth-story-heading">团队任务工作区</p>
+          <p>在同一个工作区创建配送任务、核对航线并查看运行记录。</p>
         </aside>
-        <section className="p-auth-form">
-          <div className="p-auth-icon">
+        <section className="p-auth-form" aria-labelledby="auth-form-title">
+          <div className="p-auth-icon" aria-hidden="true">
             <ShieldCheck size={23} />
           </div>
-          <p className="p-kicker">
-            {setup ? "WELCOME TO YOUR WORKSPACE" : "YOUR MISSION STARTS HERE"}
-          </p>
-          <h2>
-            {challenge
-              ? "验证你的身份"
-              : setup
-                ? "创建团队工作区"
-                : register
-                  ? "加入你的团队"
-                  : "欢迎回来"}
-          </h2>
-          <p>
-            {challenge
-              ? "输入验证器 App 中的 6 位动态验证码。"
-              : setup
-                ? "设置第一位管理员，随后邀请团队成员。"
-                : register
-                  ? policy?.registration === "invite"
-                    ? "使用管理员邀请的邮箱与邀请码注册。"
-                    : "创建账户，开始探索你的工作区。"
-                  : "登录 AERIS，继续你的低空任务。"}
-          </p>
+          <h2 id="auth-form-title">{heading}</h2>
+          <p>{description}</p>
+          {showMethods && !registrationBlocked && (
+            <div className="p-auth-methods" role="group" aria-label="验证方式">
+              {(
+                [
+                  { id: "email", label: "邮箱密码", icon: Mail },
+                  { id: "sms", label: "手机验证码", icon: Smartphone },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={method === id}
+                  disabled={busy}
+                  onClick={() => {
+                    setMethod(id);
+                    clearError();
+                  }}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {!policy ? (
-            <ErrorLine text="无法读取身份服务，请先启动本地后端后刷新。" />
+            <ErrorLine text="身份服务暂不可用，请稍后刷新。" />
+          ) : registrationBlocked ? (
+            <ErrorLine
+              text={
+                policy.registration === "closed"
+                  ? "当前工作区已关闭注册。"
+                  : "此工作区限制了注册，请打开管理员发给你的注册链接。"
+              }
+            />
+          ) : sms && !challenge && smsUnavailable ? (
+            <p className="p-auth-method-note" role="status">
+              {!policy.sms_enabled
+                ? "此工作区尚未启用短信验证。"
+                : "此工作区尚未开放手机号注册。"}
+            </p>
           ) : (
             <form onSubmit={(e) => void submit(e)}>
               {challenge ? (
@@ -420,6 +613,71 @@ function AuthPage({
                     autoFocus
                   />
                 </label>
+              ) : sms ? (
+                <>
+                  <label>
+                    手机号
+                    <input
+                      type="tel"
+                      autoComplete="tel"
+                      placeholder="手机号或带区号的国际号码"
+                      required
+                      maxLength={30}
+                      readOnly={!!verification}
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value)}
+                    />
+                  </label>
+                  {verification ? (
+                    <>
+                      <label>
+                        短信验证码
+                        <input
+                          autoComplete="one-time-code"
+                          inputMode="numeric"
+                          pattern="[0-9]{4,10}"
+                          maxLength={10}
+                          required
+                          value={smsCode}
+                          onChange={(event) => setSmsCode(event.target.value)}
+                          autoFocus
+                        />
+                      </label>
+                      <div className="p-auth-sms-actions">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setVerification(null);
+                            setSmsCode("");
+                            clearError();
+                          }}
+                        >
+                          修改手机号
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy || remaining > 0}
+                          onClick={() => {
+                            setVerification(null);
+                            setSmsCode("");
+                            clearError();
+                          }}
+                        >
+                          {remaining > 0
+                            ? `${remaining} 秒后可重发`
+                            : "重新获取验证码"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    policy.registration === "open" && (
+                      <p className="p-auth-method-note">
+                        首次验证此手机号时会创建账户。
+                      </p>
+                    )
+                  )}
+                </>
               ) : (
                 <>
                   {register && (
@@ -465,43 +723,98 @@ function AuthPage({
                       }
                     />
                   </label>
-                  {register && !setup && policy.registration !== "closed" && (
-                    <label>
-                      邀请码{" "}
-                      {policy.registration === "open" && (
-                        <small>（可选）</small>
-                      )}
-                      <input
-                        required={policy.registration === "invite"}
-                        autoComplete="off"
-                        value={invite}
-                        onChange={(e) => setInvite(e.target.value)}
-                        placeholder="由工作区管理员提供"
-                      />
-                    </label>
-                  )}
                 </>
               )}
-              <ErrorLine text={error} />
+              {purpose && (
+                <div className="p-auth-human">
+                  <label>
+                    人机验证
+                    <input
+                      inputMode="numeric"
+                      autoComplete="off"
+                      pattern="[0-9]{5}"
+                      maxLength={5}
+                      required
+                      disabled={!human}
+                      value={humanAnswer}
+                      onChange={(event) => setHumanAnswer(event.target.value)}
+                      placeholder="输入图中 5 位数字"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="p-auth-challenge-image"
+                    onClick={refreshHuman}
+                    disabled={busy || (!human && !humanError)}
+                    aria-label="刷新图形验证码"
+                    title="看不清，换一张"
+                  >
+                    {human && <img src={human.image_url} alt="图形验证码" />}
+                    {!human && !humanError ? (
+                      <LoaderCircle
+                        size={15}
+                        className="p-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <RefreshCw size={15} aria-hidden="true" />
+                    )}
+                  </button>
+                  {humanError && <ErrorLine text={humanError} />}
+                </div>
+              )}
               <Button
                 type="submit"
                 primary
-                disabled={
-                  busy ||
-                  (register && !setup && policy.registration === "closed")
-                }
+                disabled={busy || (!!purpose && !human)}
               >
                 {busy ? <LoaderCircle className="p-spin" size={17} /> : null}
-                {challenge
-                  ? "验证并进入工作区"
-                  : setup
-                    ? "创建工作区"
-                    : register
-                      ? "创建账户"
-                      : "登录工作区"}
+                {submitLabel}
                 <ArrowRight size={17} />
               </Button>
             </form>
+          )}
+          <ErrorLine text={displayedError} />
+          {showMethods && !registrationBlocked && (
+            <div className="p-auth-providers">
+              <p>第三方授权</p>
+              <div>
+                {authProviders.map(({ id, label, icon: Icon }) => {
+                  const available = register
+                    ? providers?.[id]?.registration
+                    : providers?.[id]?.configured;
+                  const status =
+                    providers === undefined
+                      ? "正在查询"
+                      : providers === null
+                        ? "暂不可用"
+                        : providers[id]?.configured
+                          ? "暂未开放注册"
+                          : "尚未启用";
+                  return (
+                    <Button
+                      key={id}
+                      disabled={!available || busy}
+                      onClick={() => {
+                        const params = new URLSearchParams({
+                          mode: register ? "register" : "login",
+                          next: target,
+                        });
+                        window.location.assign(
+                          `/api/auth/oauth/${id}/start?${params}`,
+                        );
+                      }}
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                      <span>
+                        {label}
+                        {!available && <small>{status}</small>}
+                      </span>
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
           )}
           <div className="p-auth-switch">
             {challenge ? (
@@ -509,10 +822,13 @@ function AuthPage({
                 onClick={() => {
                   setChallenge("");
                   setCode("");
-                  setError("");
+                  setMethod("email");
+                  setVerification(null);
+                  setSmsCode("");
+                  clearError();
                 }}
               >
-                返回账号密码登录
+                返回登录
               </button>
             ) : (
               !setup && (
@@ -528,19 +844,11 @@ function AuthPage({
                       );
                     }}
                   >
-                    {register ? "登录" : "使用邀请注册"}
+                    {register ? "登录" : "注册"}
                   </button>
                 </>
               )
             )}
-          </div>
-          <div className="p-auth-footnote">
-            <ShieldCheck size={15} />
-            <span>
-              密码加密保存 · 支持验证器 MFA
-              <br />
-              邮箱验证状态可在“账户与安全”中查看。
-            </span>
           </div>
         </section>
       </main>
@@ -566,33 +874,7 @@ function Dashboard() {
           )
         }
       />
-      <div className="p-dashboard-intro">
-        <div>
-          <span className="p-badge">开始你的第一条完整链路</span>
-          <h2>从一个场景，走到一份可追溯的结果。</h2>
-          <p>系统会引导你核对任务参数，再运行规划、独立校验与本地执行。</p>
-          <div className="p-mini-steps">
-            <span>
-              <b>1</b>选择场景
-            </span>
-            <ChevronRight size={14} />
-            <span>
-              <b>2</b>核对参数
-            </span>
-            <ChevronRight size={14} />
-            <span>
-              <b>3</b>查看结果
-            </span>
-          </div>
-        </div>
-        <div className="p-dashboard-orbit">
-          <Orbit size={100} strokeWidth={0.6} />
-          <span>
-            <Route size={25} />
-          </span>
-        </div>
-      </div>
-      <div className="p-stat-grid">
+      <section className="p-stat-grid" aria-label="工作区概况">
         {[
           {
             label: "任务记录",
@@ -632,9 +914,9 @@ function Dashboard() {
             <small>{s.detail}</small>
           </div>
         ))}
-      </div>
+      </section>
       <div className="p-dashboard-columns">
-        <section className="p-card">
+        <section className="p-card p-ledger">
           <div className="p-card-head">
             <div>
               <h2>最近任务</h2>
@@ -646,10 +928,7 @@ function Dashboard() {
             </button>
           </div>
           {!summary ? (
-            <div className="p-summary-loading" role="status">
-              <LoaderCircle size={23} className="p-spin" />
-              <span>正在读取任务记录…</span>
-            </div>
+            <Skeleton label="正在读取任务记录…" />
           ) : summary.tasks.length ? (
             <TaskRows tasks={summary.tasks.slice(0, 4)} />
           ) : (
@@ -658,7 +937,7 @@ function Dashboard() {
             </Empty>
           )}
         </section>
-        <section className="p-card">
+        <section className="p-card p-ledger">
           <div className="p-card-head">
             <div>
               <h2>模块连接</h2>
@@ -689,8 +968,7 @@ function Dashboard() {
         </section>
       </div>
       <div className="p-section-title compact">
-        <h2>你的工作入口</h2>
-        <span>核心功能，一步到达</span>
+        <h2>工作入口</h2>
       </div>
       <div className="p-module-grid">
         {modules
@@ -701,15 +979,12 @@ function Dashboard() {
               key={m.path}
               onClick={() => go(m.path)}
             >
-              <div>
-                <m.icon size={22} />
-                <span>{m.index}</span>
-              </div>
-              <h3>
-                {m.title}
-                <ArrowRight size={16} />
-              </h3>
-              <p>{m.description}</p>
+              <m.icon size={19} aria-hidden="true" />
+              <span>
+                <strong>{m.title}</strong>
+                <small>{m.description}</small>
+              </span>
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           ))}
       </div>
@@ -766,53 +1041,55 @@ function Analytics() {
           </Button>
         }
       />
+      <div className="p-report-grid">
+        <section className="p-card p-ledger">
+          <div className="p-card-head">
+            <h2>任务证据</h2>
+            <span className="p-tag">{summary?.tasks.length || 0} 条记录</span>
+          </div>
+          {summary?.tasks.length ? (
+            <TaskRows tasks={summary.tasks} />
+          ) : (
+            <Empty title="还没有运行记录">
+              <p>完成一次任务，规划、校验和回执就会归档于此。</p>
+              <Button onClick={() => go("/missions")}>
+                查看任务中心
+                <ArrowRight size={15} />
+              </Button>
+            </Empty>
+          )}
+        </section>
+        <section className="p-card p-ledger">
+          <div className="p-card-head">
+            <h2>独立规划记录</h2>
+          </div>
+          {summary?.planning_tasks.length ? (
+            <div className="p-task-rows">
+              {summary.planning_tasks.map((t) => (
+                <button
+                  key={t.task_id}
+                  onClick={() => go("/missions/plan/" + t.task_id)}
+                >
+                  <Map size={20} />
+                  <div>
+                    <strong>{t.task_id}</strong>
+                    <p>自定义仿真任务 · {t.vehicle_type}</p>
+                  </div>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <Empty title="暂无自定义规划" />
+          )}
+        </section>
+      </div>
       <div className="p-info">
         <ShieldCheck size={19} />
         <p>
-          这里展示真实本地接口的记录。进入任务详情可查看工具调用、执行回执并导出完整证据；这些记录属于合成联调。
+          本地合成联调记录。进入任务详情可查看工具调用、执行回执与完整证据。
         </p>
       </div>
-      <section className="p-card">
-        <div className="p-card-head">
-          <h2>任务证据</h2>
-          <span className="p-tag">{summary?.tasks.length || 0} 条记录</span>
-        </div>
-        {summary?.tasks.length ? (
-          <TaskRows tasks={summary.tasks} />
-        ) : (
-          <Empty title="还没有运行记录">
-            <p>完成一次任务，规划、校验和回执就会归档于此。</p>
-            <Button onClick={() => go("/missions")}>
-              查看任务中心
-              <ArrowRight size={15} />
-            </Button>
-          </Empty>
-        )}
-      </section>
-      <section className="p-card p-spaced">
-        <div className="p-card-head">
-          <h2>独立规划记录</h2>
-        </div>
-        {summary?.planning_tasks.length ? (
-          <div className="p-task-rows">
-            {summary.planning_tasks.map((t) => (
-              <button
-                key={t.task_id}
-                onClick={() => go("/missions/plan/" + t.task_id)}
-              >
-                <Map size={20} />
-                <div>
-                  <strong>{t.task_id}</strong>
-                  <p>自定义仿真任务 · {t.vehicle_type}</p>
-                </div>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <Empty title="暂无自定义规划" />
-        )}
-      </section>
     </>
   );
 }
@@ -861,15 +1138,17 @@ function HelpPage() {
           {
             icon: ShieldCheck,
             title: "邀请团队与保护账户",
-            text: "在账户页完成邮箱验证并设置 MFA。管理员可在身份与访问中邀请成员并选择角色；邀请码绑定邮箱，48小时有效，仅可使用一次。",
+            text: "使用邮箱的成员可在账户页验证邮箱和设置 MFA。管理员可邀请成员并选择角色，注册链接绑定成员邮箱，48 小时内可使用一次。",
             path: "/account",
             action: "配置账户",
             permission: "workspace.read",
           },
         ].map((h) => (
           <section className="p-card p-help-card" key={h.title}>
-            <h.icon size={24} />
-            <h2>{h.title}</h2>
+            <header className="p-card-head p-inset-card-head p-help-head">
+              <h.icon size={21} aria-hidden="true" />
+              <h2>{h.title}</h2>
+            </header>
             <p>{h.text}</p>
             {can(h.permission) && (
               <Button onClick={() => go(h.path)}>
@@ -911,7 +1190,7 @@ export default function Portal() {
   const commandRef = useRef<HTMLElement>(null);
   const searchTrigger = useRef<HTMLElement | null>(null);
   function go(to: string) {
-    if (to !== location.pathname + location.search)
+    if (to !== location.pathname + location.search + location.hash)
       history.pushState({}, "", to);
     setPath(to);
     setSearch(false);
@@ -1088,6 +1367,8 @@ export default function Portal() {
       />
     );
   if (!user) return <Loading />;
+  const signInLabel = externalSignInLabel(user);
+  const emailPending = !signInLabel && !user.email_verified;
   const activeTitle =
     pathname === "/missions/new"
       ? "创建任务"
@@ -1176,7 +1457,7 @@ export default function Portal() {
                     ? "analytics"
                     : "workspace"
         }
-        className={`p-shell ${collapsed ? "p-collapsed" : ""} ${mobileMenu ? "p-mobile-open" : ""}`}
+        className={`p-shell ${collapsed && !mobileMenu ? "p-collapsed" : ""} ${mobileMenu ? "p-mobile-open" : ""}`}
       >
         {mobileMenu && (
           <button
@@ -1219,6 +1500,7 @@ export default function Portal() {
                   title={p.title}
                   key={p.path}
                   className={current?.path === p.path ? "active" : ""}
+                  aria-current={current?.path === p.path ? "page" : undefined}
                   onClick={() => go(p.path)}
                 >
                   <p.icon size={19} />
@@ -1236,6 +1518,7 @@ export default function Portal() {
                     key={p.path}
                     title={p.title}
                     className={current?.path === p.path ? "active" : ""}
+                    aria-current={current?.path === p.path ? "page" : undefined}
                     onClick={() => go(p.path)}
                   >
                     <p.icon size={18} />
@@ -1251,16 +1534,18 @@ export default function Portal() {
                 className="p-guide-link"
                 onClick={() => go("/airspace?map=shenzhen")}
               >
-                <Compass size={17} />
+                <Compass size={17} aria-hidden="true" />
                 <span>深圳三维大厅</span>
+                <ArrowRight size={15} aria-hidden="true" />
               </button>
             )}
             <button
               className="p-guide-link"
               onClick={() => window.location.assign("/demo")}
             >
-              <Sparkles size={17} />
+              <Sparkles size={17} aria-hidden="true" />
               <span>竞赛演示回放</span>
+              <ArrowRight size={15} aria-hidden="true" />
             </button>
             <button className="p-guide-link" onClick={() => go("/help")}>
               <BookOpen size={18} />
@@ -1328,13 +1613,12 @@ export default function Portal() {
                   }}
                 >
                   <Bell size={19} />
-                  {(!user.email_verified ||
-                    summary?.dispatch.active_task_id) && <i />}
+                  {(emailPending || summary?.dispatch.active_task_id) && <i />}
                 </button>
                 {notifications && (
                   <div className="p-popover p-notifications">
                     <h3>工作区通知</h3>
-                    {!user.email_verified && (
+                    {emailPending && (
                       <button onClick={() => go("/account")}>
                         <ShieldCheck size={17} />
                         <span>
@@ -1387,10 +1671,12 @@ export default function Portal() {
                 {account && (
                   <div className="p-popover">
                     <div className="p-account-email">
-                      {user.email}
-                      <small>
-                        {user.email_verified ? "邮箱已验证" : "邮箱待验证"}
-                      </small>
+                      {signInLabel || user.email}
+                      {!signInLabel && (
+                        <small>
+                          {user.email_verified ? "邮箱已验证" : "邮箱待验证"}
+                        </small>
+                      )}
                     </div>
                     <button onClick={() => go("/account")}>
                       <ShieldCheck size={17} />
@@ -1419,7 +1705,10 @@ export default function Portal() {
               </div>
             </div>
           </header>
-          <main className={`p-content ${isConsole ? "p-console-content" : ""}`}>
+          <main
+            key={pathname}
+            className={`p-content ${isConsole ? "p-console-content" : "p-page-enter"}`}
+          >
             <div className="p-breadcrumb">
               <button onClick={() => go("/workspace")}>工作台</button>
               {pathname !== "/workspace" && (

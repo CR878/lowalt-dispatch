@@ -1,0 +1,444 @@
+/* Shared interaction language: soft glass, deliberate motion, clear focus. */
+:root {
+  --ui-spring: cubic-bezier(0.2, 0.85, 0.35, 1.2);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ui-spring: linear(
+      0,
+      0.31 9%,
+      0.68 18%,
+      0.96 28%,
+      1.07 39%,
+      1.07 47%,
+      1.025 64%,
+      0.99 79%,
+      1
+    );
+  }
+}
+@keyframes ui-spring-enter {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+.l-showcase-copy,
+.p-auth .p-auth-form,
+.p-page-enter,
+.p-shell .p-popover,
+.p-modal-backdrop .p-command,
+.assistant-panel.open {
+  animation: ui-spring-enter 0.55s var(--ui-spring) backwards;
+}
+
+.aeris-home :is(button, a, summary):not([disabled]),
+.p-shell :is(.p-button, .p-icon, .p-account-button):not([disabled]),
+.p-auth button:not([disabled]),
+.assistant-panel button:not([disabled]) {
+  transition:
+    scale 0.46s var(--ui-spring),
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.24s ease,
+    border-color 0.2s ease,
+    transform 0.46s var(--ui-spring);
+}
+.aeris-home :is(button, summary, a:not(.l-feature-card)):not([disabled]):active,
+.p-shell :is(.p-button, .p-icon, .p-account-button):not([disabled]):active,
+.p-auth button:not([disabled]):active,
+.assistant-panel button:not([disabled]):active {
+  transform: none;
+  scale: 0.955;
+  transition-duration: 0.14s;
+}
+.p-shell :is(.p-icon, .theme-toggle, .p-account-button),
+.p-auth > header .theme-toggle,
+.assistant-panel button[aria-label],
+.p-toast > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.p-shell .p-button {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .p-auth .p-auth-form,
+  .p-page-enter,
+  .p-shell .p-popover,
+  .p-modal-backdrop .p-command,
+  .assistant-panel.open {
+    animation: none;
+  }
+  :is(.p-auth, .p-shell, .assistant-panel) button {
+    transition-duration: 0s !important;
+  }
+  :is(.aeris-home, .p-auth, .p-shell, .assistant-panel)
+    :is(button, a, summary):active {
+    transform: none;
+    scale: 1;
+  }
+}
+body:has(.aeris-home) {
+  min-width: 320px;
+}
+.aeris-home {
+  overflow: clip;
+  --ui-glass: light-dark(#ffffffd9, #101b30df);
+  --ui-line: light-dark(#d9e3f2, #35445f);
+  background: light-dark(#f8faff, #0c1423);
+}
+.aeris-home .l-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--ui-glass);
+  backdrop-filter: blur(20px) saturate(145%);
+  border-bottom: 1px solid var(--ui-line);
+  box-shadow: 0 4px 24px #0d214908;
+}
+.aeris-home section[id] {
+  scroll-margin-top: 100px;
+}
+.l-skip-link {
+  position: fixed;
+  top: 12px;
+  left: 16px;
+  z-index: 200;
+  padding: 12px 18px;
+  border-radius: 12px;
+  color: white;
+  background: #183a70;
+  transform: translateY(-150%);
+}
+.l-skip-link:focus {
+  transform: none;
+}
+:where(.aeris-home, .p-shell, .p-auth, .assistant)
+  :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid #5797f1;
+  outline-offset: 4px;
+}
+@media (hover: hover) {
+  .aeris-home :is(.l-outline, .theme-toggle):hover,
+  .p-shell .p-button:not(:disabled):hover {
+    transform: translateY(-2px) scale(1.015);
+    box-shadow: 0 8px 24px #2352a426;
+  }
+  .aeris-home .l-feature-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 18px 44px #152b601a;
+  }
+  .l-feature-card:hover .l-feature-text > span > svg {
+    transform: translateX(4px);
+  }
+}
+.aeris-home .l-feature-card:active {
+  scale: 0.98;
+}
+.l-feature-text > span > svg {
+  transition: transform 0.2s;
+}
+.aeris-home .l-section {
+  padding-top: 84px;
+  padding-bottom: 84px;
+}
+.aeris-home .l-feature-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
+}
+.aeris-home .l-feature-card {
+  grid-column: span 2;
+  border-radius: 24px;
+  border-color: var(--ui-line);
+  background: light-dark(#ffffffeb, #152239);
+  box-shadow: 0 4px 16px #18325b05;
+}
+.aeris-home .l-feature-card:nth-child(1),
+.aeris-home .l-feature-card:nth-child(4) {
+  grid-column: span 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+}
+.aeris-home .l-feature-card:nth-child(1) .l-feature-visual,
+.aeris-home .l-feature-card:nth-child(4) .l-feature-visual {
+  height: 100%;
+  min-height: 280px;
+}
+.aeris-home .l-feature-card:nth-child(4) .l-feature-visual {
+  order: 2;
+}
+.aeris-home .l-feature-text {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.aeris-home .l-feature-text h3 {
+  white-space: normal;
+  font-size: 19px;
+  line-height: 1.6;
+}
+.aeris-home .l-feature-text p {
+  font-size: 13px;
+  line-height: 1.9;
+}
+.aeris-home .l-feature-visual {
+  height: 158px;
+}
+.aeris-home .l-feature-card:nth-child(1) .l-feature-visual > svg,
+.aeris-home .l-feature-card:nth-child(4) .l-feature-visual > svg {
+  width: 70px;
+  height: 70px;
+}
+.aeris-home .l-scenario-panel,
+.aeris-home .l-workflow-card,
+.aeris-home .l-bottom-note {
+  border-radius: 24px;
+}
+.aeris-home .l-scenario-tabs > button {
+  border-radius: 12px;
+  min-height: 44px;
+}
+.aeris-home .l-workflow-card {
+  background: light-dark(#ffffffc9, #142137);
+  border: 1px solid var(--ui-line);
+}
+.aeris-home [data-reveal-item] {
+  transition-property:
+    opacity, translate, background-color, border-color, box-shadow, transform,
+    scale;
+  transition-duration: 0.64s, 0.85s, 0.22s, 0.22s, 0.3s, 0.45s, 0.45s;
+  transition-timing-function:
+    ease-out, var(--ui-spring), ease, ease, ease, var(--ui-spring),
+    var(--ui-spring);
+}
+.aeris-home [data-reveal-item="1"] {
+  transition-delay: 0.075s, 0.075s, 0s, 0s, 0s, 0s, 0s;
+}
+.aeris-home [data-reveal-item="2"] {
+  transition-delay: 0.15s, 0.15s, 0s, 0s, 0s, 0s, 0s;
+}
+.aeris-home .reveal-pending {
+  opacity: 0;
+  translate: 0 28px;
+}
+.aeris-home [data-reveal-item]:focus-within {
+  opacity: 1;
+  translate: none;
+  transition: none;
+}
+.l-marquee {
+  border-block: 1px solid var(--ui-line);
+  padding: 24px 0 32px;
+  background: light-dark(#eef3fc, #111e33);
+}
+.l-marquee-heading {
+  max-width: 1320px;
+  margin: 0 auto 24px;
+  padding: 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: light-dark(#5c6f8b, #b1c1dc);
+  font-size: 12px;
+}
+.l-marquee-heading button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--ui-line);
+  border-radius: 50%;
+  background: var(--ui-glass);
+}
+.l-marquee-window {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 8%,
+    black 92%,
+    transparent
+  );
+}
+.l-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: ui-marquee 32s linear infinite;
+}
+.l-marquee-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 64px;
+  padding-right: 64px;
+}
+.l-marquee-group > span {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 550;
+  letter-spacing: 2px;
+  color: light-dark(#334d71, #c1d3ed);
+}
+.l-marquee-group svg {
+  color: #7294c6;
+}
+.l-marquee:hover .l-marquee-track,
+.l-marquee:focus-within .l-marquee-track,
+.l-marquee[data-paused="true"] .l-marquee-track {
+  animation-play-state: paused;
+}
+@keyframes ui-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.p-shell .p-app-header {
+  backdrop-filter: blur(20px) saturate(140%);
+  background: light-dark(#ffffffd9, #101b30de);
+}
+.p-shell .p-card {
+  border-radius: 18px;
+  box-shadow: 0 4px 24px #18325b06;
+}
+.p-loading {
+  width: min(880px, 100%);
+  margin-inline: auto;
+  min-height: 360px;
+}
+:root[data-theme] .p-toast {
+  color: #f4f7fc;
+  background: #111b2a;
+  border: 1px solid #344154;
+  border-radius: 14px;
+  box-shadow: 0 12px 44px #06122533;
+  padding: 14px 16px;
+  font-size: 13px;
+}
+html .p-toast > svg {
+  color: #8be5bd;
+  flex-shrink: 0;
+}
+html .p-toast > button {
+  color: #d3dce9;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 8px;
+}
+html .p-toast > button:hover {
+  background: #ffffff1a;
+}
+@media (max-width: 1000px) {
+  .aeris-home .l-feature-text {
+    padding: 22px;
+  }
+  .aeris-home .l-feature-text h3 {
+    font-size: 16px;
+  }
+}
+@media (max-width: 700px) {
+  .aeris-home .l-section {
+    padding: 48px 23px;
+  }
+  .aeris-home .l-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .aeris-home .l-feature-card,
+  .aeris-home .l-feature-card:nth-child(1),
+  .aeris-home .l-feature-card:nth-child(4) {
+    grid-column: span 1;
+    display: block;
+    border-radius: 18px;
+  }
+  .aeris-home .l-feature-card .l-feature-visual,
+  .aeris-home .l-feature-card:nth-child(1) .l-feature-visual,
+  .aeris-home .l-feature-card:nth-child(4) .l-feature-visual {
+    height: 128px;
+    min-height: 0;
+  }
+  .aeris-home .l-feature-card .l-feature-visual > svg,
+  .aeris-home .l-feature-card:nth-child(1) .l-feature-visual > svg,
+  .aeris-home .l-feature-card:nth-child(4) .l-feature-visual > svg {
+    width: 40px;
+    height: 40px;
+  }
+  .aeris-home .l-feature-text {
+    padding: 18px 14px;
+  }
+  .aeris-home .l-feature-text h3 {
+    font-size: 14px;
+  }
+  .aeris-home .l-feature-text p {
+    font-size: 12px;
+  }
+  .l-marquee-group {
+    gap: 32px;
+    padding-right: 32px;
+  }
+  .l-marquee-group > span {
+    font-size: 18px;
+    gap: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .aeris-home .l-feature-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* Respect both OS accessibility and the console's saved motion preference. */
+.aeris-home[data-motion="reduced"] *,
+.motion-reduced :is(.ui-skeleton-shapes i, .p-button) {
+  animation: none !important;
+  transition: none !important;
+}
+.aeris-home[data-motion="reduced"] .l-marquee-window {
+  overflow-x: auto;
+  mask-image: none;
+}
+.aeris-home[data-motion="reduced"] .l-marquee-group[aria-hidden="true"] {
+  display: none;
+}
+.aeris-home[data-motion="reduced"] .l-marquee-heading button {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .aeris-home [data-reveal-item] {
+    opacity: 1;
+    translate: none;
+  }
+  .aeris-home *,
+  .p-shell .p-button,
+  html .p-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+html:has(.aeris-home[data-motion="reduced"]) {
+  scroll-behavior: auto;
+}
+@media print {
+  .aeris-home [data-reveal-item] {
+    opacity: 1;
+    translate: none;
+  }
+  .aeris-home .l-header {
+    position: relative;
+  }
+}

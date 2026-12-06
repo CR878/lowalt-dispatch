@@ -3,7 +3,15 @@ import {
   type AirspaceRegion,
   type ConstraintSnapshotData,
 } from "./navigation/airspace";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
+import { Grip, RotateCcw } from "lucide-react";
 import type { FeatureCollection } from "geojson";
 import {
   distanceMeters,
@@ -832,6 +840,62 @@ export function RealRoutingPanel({
   corridorBusy?: boolean;
   onOpenAirspacePanel?: () => void;
 }) {
+  const panel = useRef<HTMLElement>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const [dragging, setDragging] = useState(false);
+  const hasEndpoints = !!(mission.origin && mission.destination);
+  const clampPosition = useCallback((x: number, y: number) => {
+    const element = panel.current;
+    const stage = element?.parentElement;
+    if (!element || !stage) return { x, y };
+    return {
+      x: Math.min(
+        Math.max(x, 12),
+        Math.max(12, stage.clientWidth - element.offsetWidth - 12),
+      ),
+      y: Math.min(
+        Math.max(y, 12),
+        Math.max(12, stage.clientHeight - element.offsetHeight - 12),
+      ),
+    };
+  }, []);
+
+  useEffect(() => {
+    const element = panel.current;
+    if (!element?.parentElement) return;
+    const observer = new ResizeObserver(() => {
+      setPosition((current) => {
+        if (!current) return current;
+        const next = clampPosition(current.x, current.y);
+        return current.x === next.x && current.y === next.y ? current : next;
+      });
+    });
+    observer.observe(element);
+    observer.observe(element.parentElement);
+    return () => observer.disconnect();
+  }, [hasEndpoints, clampPosition]);
+
+  function movePanel(event: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    const stage = panel.current?.parentElement?.getBoundingClientRect();
+    if (!stage) return;
+    setPosition(
+      clampPosition(
+        event.clientX - stage.left - drag.current.x,
+        event.clientY - stage.top - drag.current.y,
+      ),
+    );
+  }
+
+  function finishDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+  }
+
   const { result, route, error, busy } = routing;
   if (!mission.origin || !mission.destination) return null;
   const points: LngLat[] = route?.waypoints.map((p) => [p.x, p.y]) ?? [];
@@ -859,396 +923,455 @@ export function RealRoutingPanel({
       className="real-routing glass"
       aria-label="真实数据航线规划"
       data-testid="real-routing"
+      data-position={position ? "moved" : "default"}
+      ref={panel}
+      style={position ? { left: position.x, top: position.y } : undefined}
     >
-      <strong>真实建筑与空域约束规划</strong>
-      <p data-testid="flysafe-source-label">
-        主数据源：大疆 FlySafe 厂商地理围栏参考。不是法定空域，不是 UOM /
-        国家地图官网 /
-        天地图，也不是飞行批准。查询失败或空结果表示未知，不是放行。通过检查只表示通过本次已知区域检查。手动导入和演练走廊是附加对照，不是主数据源；隐藏图层不会取消避让。
-      </p>
-      {activeSnapshot?.failure_reason ? (
-        <p role="status" data-testid="flysafe-refresh-note">
-          {activeSnapshot.failure_reason}
+      <div className="real-routing-header">
+        <button
+          className="real-routing-grip"
+          type="button"
+          aria-label="移动真实建筑避障规划面板"
+          title="拖动面板或按方向键移动"
+          data-dragging={dragging}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            const bounds = panel.current?.getBoundingClientRect();
+            if (!bounds) return;
+            drag.current = {
+              pointerId: event.pointerId,
+              x: event.clientX - bounds.left,
+              y: event.clientY - bounds.top,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setDragging(true);
+          }}
+          onPointerMove={movePanel}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onLostPointerCapture={finishDrag}
+          onKeyDown={(event) => {
+            const delta: Record<string, [number, number]> = {
+              ArrowLeft: [-16, 0],
+              ArrowRight: [16, 0],
+              ArrowUp: [0, -16],
+              ArrowDown: [0, 16],
+            };
+            const step = delta[event.key];
+            if (!step && event.key !== "Home") return;
+            event.preventDefault();
+            event.stopPropagation();
+            const element = panel.current;
+            setPosition(
+              step && element
+                ? clampPosition(
+                    element.offsetLeft + step[0],
+                    element.offsetTop + step[1],
+                  )
+                : null,
+            );
+          }}
+        >
+          <Grip size={17} aria-hidden="true" />
+          <strong>真实建筑与空域约束规划</strong>
+        </button>
+        <button
+          className="real-routing-reset"
+          type="button"
+          aria-label="将航线规划面板移回左上角"
+          title="恢复面板位置"
+          onClick={() => setPosition(null)}
+        >
+          <RotateCcw size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="real-routing-body">
+        <strong>真实建筑与空域约束规划</strong>
+        <p data-testid="flysafe-source-label">
+          主数据源：大疆 FlySafe 厂商地理围栏参考。不是法定空域，不是 UOM /
+          国家地图官网 /
+          天地图，也不是飞行批准。查询失败或空结果表示未知，不是放行。通过检查只表示通过本次已知区域检查。手动导入和演练走廊是附加对照，不是主数据源；隐藏图层不会取消避让。
         </p>
-      ) : null}
-      <p>
-        地点坐标只作定位参考；请在开阔处确认实际起降点。起终点位于建筑或限制区内时会明确拒绝，不会自动移点。
-      </p>
-      <p>
-        {mission.origin.name} → {mission.destination.name}
-      </p>
-      <VehicleSelect aircraft={routing.aircraft} />
-      <a href="/aircraft">查看官方规格 / 管理自定义机型 →</a>
-      <label>
-        配送载荷 (kg)
-        <input
-          aria-label="航线配送载荷"
-          type="number"
-          min="0"
-          max="1000"
-          step="any"
-          placeholder="未填则不判定载荷"
-          value={routing.payloadKg}
-          onChange={(e) => routing.setPayloadKg(e.target.value)}
-        />
-      </label>
-      <label>
-        限制区项目边界缓冲 (m，非民航法定间隔)
-        <input
-          aria-label="限制区项目边界缓冲"
-          type="number"
-          min="0"
-          max="500"
-          step="5"
-          value={routing.zoneBufferM}
-          onChange={(e) => routing.setZoneBufferM(e.target.value)}
-        />
-      </label>
-      <label>
-        起飞时刻（留空查询当前预报）
-        <input
-          aria-label="真实航线起飞时刻"
-          type="datetime-local"
-          value={scheduledFor ? localTime(scheduledFor) : ""}
-          onChange={(e) =>
-            onSchedule(
-              e.target.value ? new Date(e.target.value).toISOString() : null,
-            )
-          }
-        />
-      </label>
-      <button
-        disabled={busy}
-        onClick={() => void routing.compute(mission, scheduledFor)}
-      >
-        {busy
-          ? "正在获取真实地图并规划…"
-          : routing.snapshotStale || routing.isLegacyUnchecked
-            ? "按当前约束重新规划"
-            : "计算真实避障航线"}
-      </button>
-      {onAddCorridorZone && (
-        <div className="real-routing-inline-actions">
-          <button
-            type="button"
-            disabled={busy || corridorBusy}
-            onClick={onAddCorridorZone}
-            data-testid="simulate-corridor-zone"
-          >
-            {corridorBusy
-              ? "正在生成演练禁飞区…"
-              : "附加演练走廊（不是主数据源）"}
-          </button>
-          {onOpenAirspacePanel && (
-            <button type="button" onClick={onOpenAirspacePanel}>
-              管理空域快照
-              {activeSnapshot && activeSnapshot.source_status !== "not_loaded"
-                ? `（${activeSnapshot.enforced_zone_count}/${activeSnapshot.total_zone_count}）`
-                : ""}
+        {activeSnapshot?.failure_reason ? (
+          <p role="status" data-testid="flysafe-refresh-note">
+            {activeSnapshot.failure_reason}
+          </p>
+        ) : null}
+        <p>
+          地点坐标只作定位参考；请在开阔处确认实际起降点。起终点位于建筑或限制区内时会明确拒绝，不会自动移点。
+        </p>
+        <p>
+          {mission.origin.name} → {mission.destination.name}
+        </p>
+        <VehicleSelect aircraft={routing.aircraft} />
+        <a href="/aircraft">查看官方规格 / 管理自定义机型 →</a>
+        <label>
+          配送载荷 (kg)
+          <input
+            aria-label="航线配送载荷"
+            type="number"
+            min="0"
+            max="1000"
+            step="any"
+            placeholder="未填则不判定载荷"
+            value={routing.payloadKg}
+            onChange={(e) => routing.setPayloadKg(e.target.value)}
+          />
+        </label>
+        <label>
+          限制区项目边界缓冲 (m，非民航法定间隔)
+          <input
+            aria-label="限制区项目边界缓冲"
+            type="number"
+            min="0"
+            max="500"
+            step="5"
+            value={routing.zoneBufferM}
+            onChange={(e) => routing.setZoneBufferM(e.target.value)}
+          />
+        </label>
+        <label>
+          起飞时刻（留空查询当前预报）
+          <input
+            aria-label="真实航线起飞时刻"
+            type="datetime-local"
+            value={scheduledFor ? localTime(scheduledFor) : ""}
+            onChange={(e) =>
+              onSchedule(
+                e.target.value ? new Date(e.target.value).toISOString() : null,
+              )
+            }
+          />
+        </label>
+        <button
+          disabled={busy}
+          onClick={() => void routing.compute(mission, scheduledFor)}
+        >
+          {busy
+            ? "正在获取真实地图并规划…"
+            : routing.snapshotStale || routing.isLegacyUnchecked
+              ? "按当前约束重新规划"
+              : "计算真实避障航线"}
+        </button>
+        {onAddCorridorZone && (
+          <div className="real-routing-inline-actions">
+            <button
+              type="button"
+              disabled={busy || corridorBusy}
+              onClick={onAddCorridorZone}
+              data-testid="simulate-corridor-zone"
+            >
+              {corridorBusy
+                ? "正在生成演练禁飞区…"
+                : "附加演练走廊（不是主数据源）"}
             </button>
-          )}
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {result && (
-        <>
-          {routing.isLegacyUnchecked && !routing.snapshotStale && (
-            <div
-              className="routing-banner legacy"
-              role="status"
-              data-testid="legacy-airspace-badge"
-            >
-              <strong>历史建筑避障结果，空域未核对</strong>
-              <p>
-                该历史路线缺少服务端空域约束快照，不能默认视为已检查。请点击「按当前约束重新规划」完成核对。
-              </p>
-            </div>
-          )}
-          {routing.snapshotStale && (
-            <div
-              className={`routing-banner ${routing.liveRecheck?.status === "conflict" ? "conflict" : "stale"}`}
-              role="alert"
-              data-testid="airspace-stale-banner"
-            >
-              <strong>
-                {routing.liveRecheck?.status === "conflict"
-                  ? `原路线 ${routing.routeVersion} 与最新限制区冲突（旧结果已失效）`
-                  : `空域约束快照已更新（原路线 ${routing.routeVersion} 对应旧版本，需重新规划）`}
-              </strong>
-              <p>
-                当前工作区快照：
-                <code>{activeSnapshot?.snapshot_id ?? "未载入"}</code>
-                {activeSnapshot?.digest
-                  ? `（${activeSnapshot.digest.slice(0, 19)}…）`
+            {onOpenAirspacePanel && (
+              <button type="button" onClick={onOpenAirspacePanel}>
+                管理空域快照
+                {activeSnapshot && activeSnapshot.source_status !== "not_loaded"
+                  ? `（${activeSnapshot.enforced_zone_count}/${activeSnapshot.total_zone_count}）`
                   : ""}
-              </p>
-              {routing.liveRecheck?.conflicts?.length ? (
-                <ul data-testid="conflict-segment-list">
-                  {routing.liveRecheck.conflicts.slice(0, 4).map((c, idx) => (
-                    <li key={`${c.zone_id}-${c.segment_index}-${idx}`}>
-                      红色冲突段 #{c.segment_number}：{c.reason}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
+              </button>
+            )}
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {result && (
+          <>
+            {routing.isLegacyUnchecked && !routing.snapshotStale && (
+              <div
+                className="routing-banner legacy"
+                role="status"
+                data-testid="legacy-airspace-badge"
+              >
+                <strong>历史建筑避障结果，空域未核对</strong>
                 <p>
-                  区域新增、删除或修改后，旧结果不再显示为当前已核对结果。请点击上方「按当前约束重新规划」。
+                  该历史路线缺少服务端空域约束快照，不能默认视为已检查。请点击「按当前约束重新规划」完成核对。
+                </p>
+              </div>
+            )}
+            {routing.snapshotStale && (
+              <div
+                className={`routing-banner ${routing.liveRecheck?.status === "conflict" ? "conflict" : "stale"}`}
+                role="alert"
+                data-testid="airspace-stale-banner"
+              >
+                <strong>
+                  {routing.liveRecheck?.status === "conflict"
+                    ? `原路线 ${routing.routeVersion} 与最新限制区冲突（旧结果已失效）`
+                    : `空域约束快照已更新（原路线 ${routing.routeVersion} 对应旧版本，需重新规划）`}
+                </strong>
+                <p>
+                  当前工作区快照：
+                  <code>{activeSnapshot?.snapshot_id ?? "未载入"}</code>
+                  {activeSnapshot?.digest
+                    ? `（${activeSnapshot.digest.slice(0, 19)}…）`
+                    : ""}
+                </p>
+                {routing.liveRecheck?.conflicts?.length ? (
+                  <ul data-testid="conflict-segment-list">
+                    {routing.liveRecheck.conflicts.slice(0, 4).map((c, idx) => (
+                      <li key={`${c.zone_id}-${c.segment_index}-${idx}`}>
+                        红色冲突段 #{c.segment_number}：{c.reason}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>
+                    区域新增、删除或修改后，旧结果不再显示为当前已核对结果。请点击上方「按当前约束重新规划」。
+                  </p>
+                )}
+              </div>
+            )}
+            {!routing.snapshotStale && routing.previousComparison && (
+              <div
+                className="routing-banner comparison"
+                role="status"
+                data-testid="route-version-comparison"
+              >
+                <strong>
+                  路线版本对比：{routing.previousComparison.versionLabel} →{" "}
+                  {routing.routeVersion}
+                </strong>
+                <p>
+                  {routing.previousComparison.recheck?.status === "conflict"
+                    ? `原路线 ${routing.previousComparison.versionLabel} 在当前快照下判为冲突（红色标出第 ${routing.previousComparison.recheck.conflicting_segment_indices.map((i) => i + 1).join("、")} 航段，涉及 ${routing.previousComparison.recheck.conflicting_zone_ids.join("、")}）。`
+                    : `原路线 ${routing.previousComparison.versionLabel} 已归档为历史版本。`}
+                </p>
+                <p>
+                  {route
+                    ? result.route_changed === false
+                      ? "本次重算后路线几何未发生绕行变化（原走廊未受新限制区阻断）。"
+                      : `新路线 ${routing.routeVersion}（主色）已按最新约束重新生成${routing.previousComparison.lengthM != null && (result.route as { length_m?: number } | null)?.length_m != null ? `：${(routing.previousComparison.lengthM / 1000).toFixed(2)} km → ${(((result.route as { length_m: number }).length_m ?? 0) / 1000).toFixed(2)} km` : ""}。`
+                    : "当前约束下未找到可行绕行路线，未使用直线替代。"}
+                </p>
+                {(routing.previousComparison.recheck?.status === "conflict" ||
+                  result.route_changed === true) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      routing.setShowComparison(!routing.showComparison)
+                    }
+                  >
+                    {routing.showComparison
+                      ? "隐藏地图原冲突路线对比"
+                      : "在地图显示原冲突路线（红段）对比"}
+                  </button>
+                )}
+              </div>
+            )}
+            {result.weather.scheduled_for && (
+              <p>
+                本次预报时刻：
+                {new Date(result.weather.scheduled_for).toLocaleString("zh-CN")}
+                （本地时间）
+              </p>
+            )}
+            {scheduleChanged && (
+              <p role="alert">
+                起飞时刻已更改，请重新计算；下方结果仍对应上次查询时刻。
+              </p>
+            )}
+            {routing.vehicleUnknown && (
+              <p role="status">
+                历史工单未绑定当前选择的机型参数；请核对后重新计算。
+              </p>
+            )}
+            {routing.vehicleChanged && (
+              <p role="alert">
+                机型或载荷已更改，请重新计算；下方为上次参数的结果。
+              </p>
+            )}
+            <p data-testid="geometric-status-line">
+              {route
+                ? `几何生成（${routing.routeVersion}）：几何 A* · ${points.length} 个 WGS84 航点`
+                : `几何生成：未找到航线：${result.alternatives[0]?.reason ?? "未知原因"}`}
+            </p>
+            <p>
+              要求水平净空 ≥ {result.clearance_m ?? "—"} m · 网格{" "}
+              {result.resolution_m ?? "—"} m · 搜索{" "}
+              {result.elapsed_ms == null
+                ? "—"
+                : (result.elapsed_ms / 1000).toFixed(2)}{" "}
+              s
+            </p>
+            <div
+              className="routing-airspace-evidence"
+              data-testid="airspace-check-summary"
+            >
+              <p>
+                <strong>空域约束检查：</strong>
+                {routing.snapshotStale
+                  ? "旧版本结果已失效，待按新快照重算"
+                  : (effectiveCheck?.verdict_label ??
+                    (enforcedCount > 0
+                      ? "通过本次已知区域检查（非官方空域许可）"
+                      : "未导入已知限制区（官方空域未核对，非通过）"))}
+              </p>
+              <p>
+                纳入避让：{enforcedCount}{" "}
+                个禁飞/内部管制区（二维全高度保守避让，缓冲{" "}
+                {boundSnap?.zone_buffer_m ?? result.zone_buffer_m ?? 0} m ·
+                边界接触判冲突）
+              </p>
+              <p>区域来源：{snapshotSources}</p>
+              {boundSnap && (
+                <p data-testid="bound-snapshot-digest">
+                  绑定快照：<code>{boundSnap.snapshot_id}</code> ·{" "}
+                  <code>{boundSnap.digest.slice(0, 23)}…</code>
                 </p>
               )}
+              {!routing.snapshotStale &&
+                effectiveCheck?.conflicts &&
+                effectiveCheck.conflicts.length > 0 && (
+                  <ul>
+                    {effectiveCheck.conflicts.map((c, idx) => (
+                      <li key={`${c.zone_id}-${idx}`}>{c.reason}</li>
+                    ))}
+                  </ul>
+                )}
             </div>
-          )}
-          {!routing.snapshotStale && routing.previousComparison && (
-            <div
-              className="routing-banner comparison"
-              role="status"
-              data-testid="route-version-comparison"
-            >
-              <strong>
-                路线版本对比：{routing.previousComparison.versionLabel} →{" "}
-                {routing.routeVersion}
-              </strong>
+            {result.airspace?.note && <p>{result.airspace.note}</p>}
+            <p>建筑高度：OSM 标签／楼层推算／未知；点击建筑查看来源。</p>
+            {result.data.building_count != null && (
               <p>
-                {routing.previousComparison.recheck?.status === "conflict"
-                  ? `原路线 ${routing.previousComparison.versionLabel} 在当前快照下判为冲突（红色标出第 ${routing.previousComparison.recheck.conflicting_segment_indices.map((i) => i + 1).join("、")} 航段，涉及 ${routing.previousComparison.recheck.conflicting_zone_ids.join("、")}）。`
-                  : `原路线 ${routing.previousComparison.versionLabel} 已归档为历史版本。`}
+                本次数据：{result.data.building_count} 栋建筑 ·{" "}
+                {result.data.road_count ?? "未知"} 条道路
               </p>
+            )}
+            <p>
+              天气：
+              {result.weather.status === "ok"
+                ? "已获取模式预报"
+                : "预报或性能评估不完整"}{" "}
+              · 能耗：
+              {result.weather.energy?.status === "user_test"
+                ? "用户参数与真实预报的条件测试"
+                : result.weather.energy?.status === "conditional"
+                  ? "已计算机型条件估算，未判定飞行可行"
+                  : result.weather.energy?.status === "infeasible"
+                    ? "风场下无法保持航迹，条件不满足"
+                    : "缺少有效数据，未计算"}
+            </p>
+            {result.vehicle_assessment && (
+              <VehicleAssessment value={result.vehicle_assessment} />
+            )}
+            {result.weather.energy?.energy_wh != null && (
+              <p>
+                预报风场下条件测试：
+                {(result.weather.energy.duration_s! / 60).toFixed(1)} 分钟 ·{" "}
+                {result.weather.energy.energy_wh.toFixed(1)} Wh
+                {result.weather.energy.remaining_after_reserve_wh != null
+                  ? ` · 扣除保留量后 ${result.weather.energy.remaining_after_reserve_wh.toFixed(1)} Wh`
+                  : ""}
+                。未含起降、返航与备降。
+              </p>
+            )}
+            {result.weather.samples?.length ? (
+              <details>
+                <summary>航路天气预报数值</summary>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>位置</th>
+                      <th>风速 m/s</th>
+                      <th>温度 °C</th>
+                      <th>湿度 %</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {result.weather.samples.map((sample) => (
+                      <tr key={sample.at}>
+                        <td>
+                          {(
+                            {
+                              origin: "起点",
+                              midpoint: "中点",
+                              destination: "终点",
+                            } as Record<string, string>
+                          )[sample.at] ?? sample.at}
+                        </td>
+                        {[
+                          "wind_speed_10m",
+                          "temperature_2m",
+                          "relative_humidity_2m",
+                        ].map((field) => (
+                          <td key={field}>
+                            {sample.values[field] == null
+                              ? "不可用"
+                              : sample.values[field]!.toFixed(1)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <small>
+                  10 m 模式风与 2 m 温湿度，非航高实测。缺失值不补零。
+                </small>
+              </details>
+            ) : null}
+            <details>
+              <summary>数据来源与限制</summary>
+              <p>
+                {result.obstacle_source} · {result.weather_source}
+              </p>
+              <p>{result.limitation}</p>
+              {result.data.fetched_at && (
+                <p>地图抓取：{result.data.fetched_at}</p>
+              )}
               <p>
                 {route
-                  ? result.route_changed === false
-                    ? "本次重算后路线几何未发生绕行变化（原走廊未受新限制区阻断）。"
-                    : `新路线 ${routing.routeVersion}（主色）已按最新约束重新生成${routing.previousComparison.lengthM != null && (result.route as { length_m?: number } | null)?.length_m != null ? `：${(routing.previousComparison.lengthM / 1000).toFixed(2)} km → ${(((result.route as { length_m: number }).length_m ?? 0) / 1000).toFixed(2)} km` : ""}。`
-                  : "当前约束下未找到可行绕行路线，未使用直线替代。"}
+                  ? `几何 A* · ${points.length} 个 WGS84 航点`
+                  : `未找到航线：${result.alternatives[0]?.reason ?? "未知原因"}`}
               </p>
-              {(routing.previousComparison.recheck?.status === "conflict" ||
-                result.route_changed === true) && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    routing.setShowComparison(!routing.showComparison)
-                  }
-                >
-                  {routing.showComparison
-                    ? "隐藏地图原冲突路线对比"
-                    : "在地图显示原冲突路线（红段）对比"}
-                </button>
-              )}
-            </div>
-          )}
-          {result.weather.scheduled_for && (
-            <p>
-              本次预报时刻：
-              {new Date(result.weather.scheduled_for).toLocaleString("zh-CN")}
-              （本地时间）
-            </p>
-          )}
-          {scheduleChanged && (
-            <p role="alert">
-              起飞时刻已更改，请重新计算；下方结果仍对应上次查询时刻。
-            </p>
-          )}
-          {routing.vehicleUnknown && (
-            <p role="status">
-              历史工单未绑定当前选择的机型参数；请核对后重新计算。
-            </p>
-          )}
-          {routing.vehicleChanged && (
-            <p role="alert">
-              机型或载荷已更改，请重新计算；下方为上次参数的结果。
-            </p>
-          )}
-          <p data-testid="geometric-status-line">
-            {route
-              ? `几何生成（${routing.routeVersion}）：几何 A* · ${points.length} 个 WGS84 航点`
-              : `几何生成：未找到航线：${result.alternatives[0]?.reason ?? "未知原因"}`}
-          </p>
-          <p>
-            要求水平净空 ≥ {result.clearance_m ?? "—"} m · 网格{" "}
-            {result.resolution_m ?? "—"} m · 搜索{" "}
-            {result.elapsed_ms == null
-              ? "—"
-              : (result.elapsed_ms / 1000).toFixed(2)}{" "}
-            s
-          </p>
-          <div
-            className="routing-airspace-evidence"
-            data-testid="airspace-check-summary"
-          >
-            <p>
-              <strong>空域约束检查：</strong>
-              {routing.snapshotStale
-                ? "旧版本结果已失效，待按新快照重算"
-                : (effectiveCheck?.verdict_label ??
-                  (enforcedCount > 0
-                    ? "通过本次已知区域检查（非官方空域许可）"
-                    : "未导入已知限制区（官方空域未核对，非通过）"))}
-            </p>
-            <p>
-              纳入避让：{enforcedCount}{" "}
-              个禁飞/内部管制区（二维全高度保守避让，缓冲{" "}
-              {boundSnap?.zone_buffer_m ?? result.zone_buffer_m ?? 0} m ·
-              边界接触判冲突）
-            </p>
-            <p>区域来源：{snapshotSources}</p>
-            {boundSnap && (
-              <p data-testid="bound-snapshot-digest">
-                绑定快照：<code>{boundSnap.snapshot_id}</code> ·{" "}
-                <code>{boundSnap.digest.slice(0, 23)}…</code>
-              </p>
-            )}
-            {!routing.snapshotStale &&
-              effectiveCheck?.conflicts &&
-              effectiveCheck.conflicts.length > 0 && (
+              {effectiveCheck?.gaps?.length ? (
                 <ul>
-                  {effectiveCheck.conflicts.map((c, idx) => (
-                    <li key={`${c.zone_id}-${idx}`}>{c.reason}</li>
+                  {effectiveCheck.gaps.map((gap) => (
+                    <li key={gap}>空域未判定项：{gap}</li>
                   ))}
                 </ul>
-              )}
-          </div>
-          {result.airspace?.note && <p>{result.airspace.note}</p>}
-          <p>建筑高度：OSM 标签／楼层推算／未知；点击建筑查看来源。</p>
-          {result.data.building_count != null && (
-            <p>
-              本次数据：{result.data.building_count} 栋建筑 ·{" "}
-              {result.data.road_count ?? "未知"} 条道路
-            </p>
-          )}
-          <p>
-            天气：
-            {result.weather.status === "ok"
-              ? "已获取模式预报"
-              : "预报或性能评估不完整"}{" "}
-            · 能耗：
-            {result.weather.energy?.status === "user_test"
-              ? "用户参数与真实预报的条件测试"
-              : result.weather.energy?.status === "conditional"
-                ? "已计算机型条件估算，未判定飞行可行"
-                : result.weather.energy?.status === "infeasible"
-                  ? "风场下无法保持航迹，条件不满足"
-                  : "缺少有效数据，未计算"}
-          </p>
-          {result.vehicle_assessment && (
-            <VehicleAssessment value={result.vehicle_assessment} />
-          )}
-          {result.weather.energy?.energy_wh != null && (
-            <p>
-              预报风场下条件测试：
-              {(result.weather.energy.duration_s! / 60).toFixed(1)} 分钟 ·{" "}
-              {result.weather.energy.energy_wh.toFixed(1)} Wh
-              {result.weather.energy.remaining_after_reserve_wh != null
-                ? ` · 扣除保留量后 ${result.weather.energy.remaining_after_reserve_wh.toFixed(1)} Wh`
-                : ""}
-              。未含起降、返航与备降。
-            </p>
-          )}
-          {result.weather.samples?.length ? (
-            <details>
-              <summary>航路天气预报数值</summary>
-              <table>
-                <thead>
-                  <tr>
-                    <th>位置</th>
-                    <th>风速 m/s</th>
-                    <th>温度 °C</th>
-                    <th>湿度 %</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.weather.samples.map((sample) => (
-                    <tr key={sample.at}>
-                      <td>
-                        {(
-                          {
-                            origin: "起点",
-                            midpoint: "中点",
-                            destination: "终点",
-                          } as Record<string, string>
-                        )[sample.at] ?? sample.at}
-                      </td>
-                      {[
-                        "wind_speed_10m",
-                        "temperature_2m",
-                        "relative_humidity_2m",
-                      ].map((field) => (
-                        <td key={field}>
-                          {sample.values[field] == null
-                            ? "不可用"
-                            : sample.values[field]!.toFixed(1)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <small>
-                10 m 模式风与 2 m 温湿度，非航高实测。缺失值不补零。
-              </small>
-            </details>
-          ) : null}
-          <details>
-            <summary>数据来源与限制</summary>
-            <p>
-              {result.obstacle_source} · {result.weather_source}
-            </p>
-            <p>{result.limitation}</p>
-            {result.data.fetched_at && (
-              <p>地图抓取：{result.data.fetched_at}</p>
-            )}
-            <p>
-              ©{" "}
-              <a
-                href="https://www.openstreetmap.org/copyright"
-                target="_blank"
-                rel="noreferrer"
-              >
-                OpenStreetMap contributors · ODbL
-              </a>
-            </p>
-            {effectiveCheck?.gaps?.length ? (
+              ) : null}
               <ul>
-                {effectiveCheck.gaps.map((gap) => (
-                  <li key={gap}>空域未判定项：{gap}</li>
+                {result.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
                 ))}
               </ul>
-            ) : null}
-            <ul>
-              {result.warnings.map((warning) => (
-                <li key={warning}>{warning}</li>
-              ))}
-            </ul>
-          </details>
-          {route && (
-            <button
-              onClick={() => {
-                const exportPayload = {
-                  ...result,
-                  route_version: routing.routeVersion,
-                  exported_waypoints: points,
-                  constraint_snapshot: boundSnap,
-                  airspace_check: effectiveCheck,
-                  snapshot_stale: routing.snapshotStale,
-                  previous_version: routing.previousComparison,
-                };
-                const url = URL.createObjectURL(
-                  new Blob([JSON.stringify(exportPayload, null, 2)], {
-                    type: "application/json",
-                  }),
-                );
-                const link = document.createElement("a");
-                link.href = url;
-                link.download = `${route.id}.json`;
-                link.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              导出航点与来源 JSON
-            </button>
-          )}
-        </>
-      )}
-      <small>
-        已知区域几何避让 ≠ 官方 UOM/NOTAM 核验 ≠ 真实飞控执行。未生成飞控指令。
-      </small>
+            </details>
+            {route && (
+              <button
+                onClick={() => {
+                  const exportPayload = {
+                    ...result,
+                    route_version: routing.routeVersion,
+                    exported_waypoints: points,
+                    constraint_snapshot: boundSnap,
+                    airspace_check: effectiveCheck,
+                    snapshot_stale: routing.snapshotStale,
+                    previous_version: routing.previousComparison,
+                  };
+                  const url = URL.createObjectURL(
+                    new Blob([JSON.stringify(exportPayload, null, 2)], {
+                      type: "application/json",
+                    }),
+                  );
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = `${route.id}.json`;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                导出航点与来源 JSON
+              </button>
+            )}
+          </>
+        )}
+        <small>
+          已知区域几何避让 ≠ 官方 UOM/NOTAM 核验 ≠
+          真实飞控执行。未生成飞控指令。
+        </small>
+      </div>
     </section>
   );
 }
