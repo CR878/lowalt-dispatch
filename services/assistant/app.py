@@ -35,6 +35,7 @@ from services.assistant.intake import store as intake_store
 from services.assistant.models import Turn
 from services.assistant.navigation import CandidateInput, candidate_routes
 from services.assistant.places import search_places
+from services.assistant.route_insight import RouteInsightQuery, route_insight
 from services.assistant.telemetry import read_latest, stream_telemetry
 from services.assistant.tools import (
     CAPABILITIES,
@@ -533,7 +534,11 @@ async def local_requests(request: Request, call_next):
                 if path.endswith(("/confirm", "/abandon")):
                     permission = "task.execute"
             elif path.startswith("/api/assistant/"):
-                permission = "map.read" if request.method == "GET" else "task.create"
+                permission = (
+                    "map.read"
+                    if request.method == "GET" or path == "/api/assistant/navigation/insight"
+                    else "task.create"
+                )
             elif path.startswith("/api/telemetry/"):
                 permission = "telemetry.read"
             elif path.startswith("/api/workspace/"):
@@ -614,6 +619,12 @@ def get_intake(intake_id: str):
         return intake_store.get(intake_id)
     except KeyError:
         raise HTTPException(404, "找不到该任务工单") from None
+
+
+@app.post("/api/assistant/navigation/insight")
+def navigation_insight(body: RouteInsightQuery):
+    """Read-only geometry/time explanation; no planning, weather fetch or dispatch."""
+    return route_insight(body, intake_store)
 
 
 @app.post("/api/assistant/intakes/{intake_id}/dispatch-draft")

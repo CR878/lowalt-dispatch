@@ -52,11 +52,18 @@ class TableBlock(Block):
     rows: list[list[str | float | None]] = Field(max_length=20)
 
 
+class RoutePointFocus(Contract):
+    route_id: str = Field(min_length=1, max_length=160)
+    inspection_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    waypoint: int = Field(ge=1, le=1000)
+
+
 class TimelineItem(Contract):
     time: str = Field(max_length=80)
     title: str = Field(max_length=200)
     detail: str = Field(default="", max_length=1000)
     level: Literal["info", "warning", "success"] = "info"
+    focus: RoutePointFocus | None = None
 
 
 class TimelineBlock(Block):
@@ -152,6 +159,108 @@ def number(value) -> float | None:
 
 def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
     blocks: list[UIBlock] = []
+    caps = results.get("get_capabilities")
+    if caps and caps.get("tools"):
+        blocks.append(
+            MetricsBlock(
+                title="助手工具概览",
+                source="后端实际工具注册表",
+                note="工具存在与外部服务可用性分别核验；未接飞控执行。",
+                items=[Metric(label="注册工具", value=caps["tool_count"], unit="个")],
+            )
+        )
+        blocks.append(
+            TableBlock(
+                title="已实现与待接入",
+                source="后端能力清单",
+                columns=["状态", "能力"],
+                rows=[["已实现", text] for text in caps["available"][:15]]
+                + [["待接入/核实", text] for text in caps["pending"][:5]],
+            )
+        )
+    details = results.get("explain_route_details")
+    if details and details.get("status") == "ok":
+        note = details["timing_source"] + "。" + details["limitation"]
+        blocks.append(
+            MetricsBlock(
+                title="当前航线解读",
+                source=details["source"],
+                note=note,
+                items=[
+                    Metric(label="预计耗时", value=round(details["duration_s"] / 60, 2), unit="min"),
+                    Metric(label="转向 ≥1°", value=details["turn_count"], unit="次"),
+                    Metric(label="可用飞机（未接入）", value=None, unit="架"),
+                    Metric(label="载荷拆分下限", value=details["fleet"]["payload_loads"], unit="批次"),
+                ],
+            )
+        )
+        points = details["waypoint_times"]
+        selected = sorted(
+            {round(i * (len(points) - 1) / (min(12, len(points)) - 1)) for i in range(min(12, len(points)))}
+        )
+        blocks.append(
+            ChartBlock(
+                title="预计飞行进程",
+                source=details["source"],
+                note=note,
+                chart=ChartSpec(
+                    type="line",
+                    title="沿实际航线的预计经过时间",
+                    unit="min",
+                    data=[
+                        Datum(
+                            label=f"{points[i]['distance_m'] / 1000:.2f} km",
+                            value=round(points[i]["elapsed_s"] / 60, 3),
+                        )
+                        for i in selected
+                    ],
+                ),
+            )
+        )
+        blocks.append(
+            TableBlock(
+                title="拐点与绕行依据",
+                source=details["source"],
+                note=f"共 {details['turn_count']} 次转向，显示前20处。" + details["fleet"]["reason"],
+                columns=["航点", "方向/角度", "起飞后(s)", "依据"],
+                rows=[
+                    [
+                        t["waypoint"],
+                        f"{t['direction']} {abs(t['angle_deg']):g}°",
+                        round(t["elapsed_s"], 1),
+                        t["reason"][:300],
+                    ]
+                    for t in details["turns"][:20]
+                ],
+            )
+        )
+        timeline = sorted({0, len(points) - 1, *(t["waypoint"] - 1 for t in details["turns"][:20])})
+        turn_reasons = {t["waypoint"]: t["reason"] for t in details["turns"][:20]}
+        blocks.append(
+            TimelineBlock(
+                title="预计航点时刻",
+                source=details["source"],
+                note=note,
+                items=[
+                    TimelineItem(
+                        time=points[i]["at"] or f"起飞后 {points[i]['elapsed_s']:.0f}s",
+                        title=f"航点 {points[i]['waypoint']}",
+                        detail=(
+                            f"{points[i]['point']} · 累计 {points[i]['distance_m']:.1f} m。"
+                            + turn_reasons.get(points[i]["waypoint"], "")
+                        )[:1000],
+                        focus=RoutePointFocus(
+                            route_id=details["route_id"],
+                            inspection_digest=details["inspection_digest"],
+                            waypoint=points[i]["waypoint"],
+                        )
+                        if details["frame"] == "WGS84"
+                        else None,
+                    )
+                    for i in timeline
+                ],
+            )
+        )
     mission = results.get("inspect_mission_plan")
     if mission and mission.get("status") == "ok":
         results = {
@@ -416,5 +525,13 @@ def build_presentation(question: str, results: dict[str, dict]) -> Presentation:
         *priority,
         *[block for block in blocks if block.type not in {"env_matrix", "gaps", "time_window"}],
     ]
-    version = 2 if any(block.type in {"env_matrix", "gaps", "time_window"} for block in ordered) else 1
+    version = (
+        2
+        if any(
+            block.type in {"env_matrix", "gaps", "time_window"}
+            or (isinstance(block, TimelineBlock) and any(item.focus for item in block.items))
+            for block in ordered
+        )
+        else 1
+    )
     return Presentation(version=version, blocks=ordered[:6])

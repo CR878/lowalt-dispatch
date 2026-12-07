@@ -28,6 +28,15 @@ export type RealScene = {
   obstacles: FeatureCollection;
   roads: FeatureCollection;
 };
+export type RouteEvidenceOverlay = {
+  waypoint: number;
+  point: LngLat;
+  path: LngLat[];
+  shortcut: [LngLat, LngLat] | null;
+  buildings: FeatureCollection;
+  reason: string;
+  source: string;
+};
 
 export type GeometricGeneration = {
   generated: boolean;

@@ -20,7 +20,7 @@ import { GRID, GRID_STEP, pointAlong, TerrainModel } from "./terrain";
 import { RADAR_TILE_ZOOM, WIND_REGION, type WindField } from "./weather";
 import { createWindLayer, WIND_MAX_ZOOM } from "./WindLayer";
 import type { NavigationOverlay } from "./navigation/engine";
-import type { RealScene } from "./RealRouting";
+import type { RealScene, RouteEvidenceOverlay } from "./RealRouting";
 import { airspaceKinds } from "./navigation/airspace";
 import {
   enuToLngLat,
@@ -123,6 +123,8 @@ export type GeoMapProps = {
   realPreviousRoute?: LngLat[];
   realConflictSegments?: [LngLat, LngLat][];
   realScene?: RealScene | null;
+  routeEvidence?: RouteEvidenceOverlay | null;
+  onClearRouteEvidence?: () => void;
   selected: GeoPlace | null;
   preview?: { route_id: string; waypoints: Point[] } | null;
   comparison?: { id: string; waypoints: Point[] } | null;
@@ -157,6 +159,50 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
           essential: false,
         });
     };
+    const overview = (points: LngLat[], instant = false) => {
+      if (!points.length) return;
+      const map = runtime.current?.map;
+      if (!map) return;
+      let attempts = 0;
+      const fit = () => {
+        const current = runtime.current?.map;
+        if (!current) return;
+        // `load` fires once per style. A later overview can see
+        // isStyleLoaded() false while that event will never fire again,
+        // which left zone labels at the previous camera and under the sidebar.
+        if (!current.isStyleLoaded()) {
+          if (attempts++ < 12) current.once("idle", fit);
+          return;
+        }
+        // The real-route panel can change the workspace width in this same
+        // React commit. Fit against its current layout rather than a stale
+        // viewport, and render the matching GPU frame below.
+        current.resize();
+        const bounds = new maplibregl.LngLatBounds(points[0], points[0]);
+        points.slice(1).forEach((p) => bounds.extend(p));
+        const evidence = points === dynamic.current.routeEvidence?.path;
+        const card = root.current?.parentElement
+          ?.querySelector(".route-evidence-callout")
+          ?.getBoundingClientRect();
+        const narrow = current.getContainer().clientWidth < 640;
+        current.fitBounds(bounds, {
+          padding: evidence
+            ? {
+                top: narrow ? (card?.height ?? 160) + 70 : 80,
+                bottom: 100,
+                left: 40,
+                right: narrow ? 50 : (card?.width ?? 360) + 40,
+              }
+            : { top: 80, bottom: 65, left: 45, right: 45 },
+          maxZoom: evidence ? 18 : 16,
+          pitch: 0,
+          bearing: 0,
+          duration: dynamic.current.reducedMotion || instant ? 0 : 800,
+        });
+        current.redraw();
+      };
+      fit();
+    };
     useImperativeHandle(ref, () => ({
       navigate: (center, zoom, bearing, pitch) =>
         runtime.current?.map.easeTo({
@@ -167,38 +213,7 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
           duration: dynamic.current.reducedMotion ? 0 : 550,
           essential: false,
         }),
-      overview: (points) => {
-        if (!points.length) return;
-        const map = runtime.current?.map;
-        if (!map) return;
-        let attempts = 0;
-        const fit = () => {
-          const current = runtime.current?.map;
-          if (!current) return;
-          // `load` fires once per style. A later overview can see
-          // isStyleLoaded() false while that event will never fire again,
-          // which left zone labels at the previous camera and under the sidebar.
-          if (!current.isStyleLoaded()) {
-            if (attempts++ < 12) current.once("idle", fit);
-            return;
-          }
-          // The real-route panel can change the workspace width in this same
-          // React commit. Fit against its current layout rather than a stale
-          // viewport, and render the matching GPU frame below.
-          current.resize();
-          const bounds = new maplibregl.LngLatBounds(points[0], points[0]);
-          points.slice(1).forEach((p) => bounds.extend(p));
-          current.fitBounds(bounds, {
-            padding: { top: 80, bottom: 65, left: 45, right: 45 },
-            maxZoom: 16,
-            pitch: 0,
-            bearing: 0,
-            duration: dynamic.current.reducedMotion ? 0 : 800,
-          });
-          current.redraw();
-        };
-        fit();
-      },
+      overview,
       reset: () =>
         runtime.current?.map.flyTo({
           center: enuToLngLat([1500, 1500]),
@@ -899,6 +914,7 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
       let lastNavigation = "";
       let lastRealScene: RealScene | null | undefined;
       let lastRealRoute = "";
+      let lastRouteEvidence = "";
       let lastRealConflictKey = "";
       let lastAirspaces = "";
       let lastNational = "";
@@ -1266,6 +1282,94 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
             "visibility",
             p.realRoute?.length ? "none" : "visible",
           );
+        if (p.routeEvidence || map.getSource("route-evidence-point")) {
+          const evidenceKey = JSON.stringify(p.routeEvidence);
+          if (
+            lastRouteEvidence !== evidenceKey ||
+            !map.getSource("route-evidence-point")
+          ) {
+            lastRouteEvidence = evidenceKey;
+            const evidence = p.routeEvidence;
+            source(
+              "route-evidence-buildings",
+              evidence?.buildings ?? collection([]),
+            );
+            source(
+              "route-evidence-path",
+              collection(evidence?.path.length ? [line(evidence.path)] : []),
+            );
+            source(
+              "route-evidence-shortcut",
+              collection(evidence?.shortcut ? [line(evidence.shortcut)] : []),
+            );
+            source(
+              "route-evidence-point",
+              collection(
+                evidence
+                  ? [
+                      {
+                        type: "Feature",
+                        properties: {},
+                        geometry: {
+                          type: "Point",
+                          coordinates: evidence.point,
+                        },
+                      },
+                    ]
+                  : [],
+              ),
+            );
+            if (root.current) {
+              root.current.dataset.routeEvidenceWaypoint = evidence
+                ? String(evidence.waypoint)
+                : "";
+              root.current.dataset.routeEvidenceBuildings = String(
+                evidence?.buildings.features.length ?? 0,
+              );
+            }
+          }
+          if (!map.getLayer("route-evidence-buildings-fill")) {
+            map.addLayer({
+              id: "route-evidence-buildings-fill",
+              type: "fill",
+              source: "route-evidence-buildings",
+              paint: { "fill-color": "#f4b75c", "fill-opacity": 0.65 },
+            });
+            map.addLayer({
+              id: "route-evidence-buildings-outline",
+              type: "line",
+              source: "route-evidence-buildings",
+              paint: { "line-color": "#ffe2ac", "line-width": 3 },
+            });
+            map.addLayer({
+              id: "route-evidence-path-line",
+              type: "line",
+              source: "route-evidence-path",
+              paint: { "line-color": "#36dcb5", "line-width": 7 },
+            });
+            map.addLayer({
+              id: "route-evidence-shortcut-line",
+              type: "line",
+              source: "route-evidence-shortcut",
+              paint: {
+                "line-color": "#f4b75c",
+                "line-width": 4,
+                "line-dasharray": [2, 2],
+              },
+            });
+            map.addLayer({
+              id: "route-evidence-point-circle",
+              type: "circle",
+              source: "route-evidence-point",
+              paint: {
+                "circle-radius": 9,
+                "circle-color": "#3b82f6",
+                "circle-stroke-color": "#ffffff",
+                "circle-stroke-width": 3,
+              },
+            });
+          }
+        }
       }
       function inspectRealScene() {
         if (
@@ -1611,6 +1715,8 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
           // but does not render. Keep the GPU layer projection in the same
           // frame as the markers after workspace/sidebar layout changes.
           map.resize();
+          if (dynamic.current.routeEvidence)
+            overview(dynamic.current.routeEvidence.path, true);
           map.redraw();
         });
       });
@@ -1650,6 +1756,22 @@ export default forwardRef<GeoMapHandle, GeoMapProps>(
     return (
       <>
         <div ref={root} className="map-render geo-map" />
+        {props.routeEvidence && (
+          <aside className="route-evidence-callout" aria-label="航点绕行证据">
+            <header>
+              <strong>航点 {props.routeEvidence.waypoint} · 直连核对</strong>
+              <button
+                aria-label="清除航点定位"
+                onClick={props.onClearRouteEvidence}
+              >
+                ×
+              </button>
+            </header>
+            <p>{props.routeEvidence.reason}</p>
+            <small>{props.routeEvidence.source}</small>
+            <div>青色：原航段　琥珀虚线：直连假设　高亮：关联建筑</div>
+          </aside>
+        )}
         <div
           className={`basemap-state ${status.includes("离线") || status.includes("不可用") ? "offline" : ""}`}
         >

@@ -9,7 +9,7 @@ import math
 import re
 import threading
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -41,6 +41,7 @@ from services.assistant.intake import (
 )
 from services.assistant.knowledge import search
 from services.assistant.models import DocumentQuery, Draft, DraftUpdate, NoArgs, Turn
+from services.assistant.route_insight import RouteInsightQuery, interpolate_at, route_insight
 from services.assistant.task_evidence import EvidenceQuery, read_task_evidence
 from services.assistant.telemetry import STALE_SECONDS, LiveTelemetry
 
@@ -82,6 +83,7 @@ class AirspaceAuditQuery(BaseModel):
 
 
 ENV_TOOL_NAMES = {
+    "explain_route_details",
     "inspect_mission_plan",
     "assess_route_environment",
     "explain_verdict",
@@ -103,6 +105,7 @@ ALIASES = {"中转站": "医疗物资中转站", "北区中心": "北区应急�
 # renders it instead of offering clickable prompts that only produce boilerplate.
 CAPABILITIES = {
     "available": [
+        "当前工单飞行时间轴、拐点计数与直连空域冲突解释、载荷批次下限（非实际机队数）",
         "竞赛冻结任务证据卡：算法路线、余量剖面、独立校验与数据缺口",
         "航线环境判定、因素矩阵、未判定项与起飞时刻对比",
         "起降点台账离线样例校核（未接运营方台账）",
@@ -576,6 +579,10 @@ def _compute_route_in_background(
 
 class Toolset:
     SPECS = {
+        "explain_route_details": (
+            "解释当前地图真实航线的拐点数、各航点预计经过时刻、演练当前位置、同一建筑快照/空域约束下的局部直连冲突和载荷批次；不是机队调度或实时遥测。缺机队数据不得编造飞机数量。",
+            NoArgs,
+        ),
         "inspect_mission_plan": (
             "读取当前选中 AI 工单的实际规划记录，综合展示几何、绑定空域快照、沿实际航点采样的天气/风向、能耗与备降缺口；不借用演示数据，不重新调用外部服务。",
             NoArgs,
@@ -1055,7 +1062,13 @@ class Toolset:
         }
 
     def get_capabilities(self, _args):
-        return {**CAPABILITIES, "dispatch_enabled": False, "is_simulated": True}
+        return {
+            **CAPABILITIES,
+            "tools": list(self.SPECS),
+            "tool_count": len(self.SPECS),
+            "dispatch_enabled": False,
+            "is_simulated": True,
+        }
 
     def resolve_real_place(self, args: PlaceQuery):
         result = evidence.resolve_place(args.name, local_places=PLACES, aliases=ALIASES)
@@ -1823,6 +1836,108 @@ class Toolset:
             "is_simulated": True,
             "dispatch_enabled": False,
         }
+
+    def explain_route_details(self, _args):
+        ctx = self.turn.context
+        active = ctx.active_route
+        if active is None:
+            return {
+                "status": "not_selected",
+                "reason": "请先打开一张已生成航线的工单地图，再问拐点、耗时、位置与飞机数量。",
+            }
+        result = route_insight(
+            RouteInsightQuery(
+                **active.model_dump(),
+                intake_id=ctx.selected_intake_id,
+                preview_speed_mps=ctx.rehearsal_speed_mps,
+                scheduled_for=ctx.rehearsal_departure,
+            ),
+            intake_store,
+        )
+        if result["status"] != "ok":
+            return result
+        points = result["waypoint_times"]
+        target_distance = ctx.progress * result["length_m"]
+        elapsed = interpolate_at(
+            [p["distance_m"] for p in result["time_knots"]],
+            [p["elapsed_s"] for p in result["time_knots"]],
+            target_distance,
+        )
+        requested = re.search(r"(?<!\d)(\d{1,2})[:：](\d{2})(?::(\d{2}))?(?!\d)", self.turn.text)
+        departure = datetime.fromisoformat(result["departure_at"]) if result["departure_at"] else None
+        if requested:
+            if departure is None:
+                return {
+                    **result,
+                    "summary": "没有已确认起飞时刻，只能显示相对演练时间，不能回答该钟点的位置。",
+                }
+            try:
+                at = departure.replace(
+                    hour=int(requested[1]),
+                    minute=int(requested[2]),
+                    second=int(requested[3] or 0),
+                    microsecond=0,
+                )
+            except ValueError:
+                return {**result, "summary": "查询时刻不合法，请输入 HH:MM 或 HH:MM:SS。"}
+            elapsed = (at - departure).total_seconds()
+            if elapsed < 0 and 0 <= elapsed + 86400 <= result["duration_s"]:
+                at += timedelta(days=1)
+                elapsed = (at - departure).total_seconds()
+            if not 0 <= elapsed <= result["duration_s"]:
+                return {
+                    **result,
+                    "summary": f"查询时刻不在预计飞行窗口 {result['departure_at']} 至 {result['arrival_at']} 内，未外推飞机位置。",
+                }
+            target_distance = interpolate_at(
+                [p["elapsed_s"] for p in result["time_knots"]],
+                [p["distance_m"] for p in result["time_knots"]],
+                elapsed,
+            )
+        cursor = min(
+            len(points) - 2,
+            next(
+                (i for i in range(len(points) - 1) if points[i + 1]["distance_m"] >= target_distance),
+                len(points) - 2,
+            ),
+        )
+        a, b = points[cursor], points[cursor + 1]
+        fraction = (target_distance - a["distance_m"]) / max(1e-9, b["distance_m"] - a["distance_m"])
+        dx = b["point"][0] - a["point"][0]
+        if active.frame == "WGS84":
+            dx = (dx + 180) % 360 - 180
+        position = [a["point"][0] + fraction * dx, a["point"][1] + fraction * (b["point"][1] - a["point"][1])]
+        if active.frame == "WGS84":
+            position[0] = (position[0] + 180) % 360 - 180
+        next_turn = next((t for t in result["turns"] if t["distance_m"] >= target_distance - 0.01), None)
+        result["cursor"] = {
+            "elapsed_s": elapsed,
+            "point": position,
+            "segment": cursor + 1,
+            "distance_m": target_distance,
+        }
+        result["summary"] = (
+            f"当前路线 `{active.route_id}` 共 {result['turn_count']} 次转向（夹角≥1°），演练预计耗时 {result['duration_s'] / 60:.1f} 分钟。"
+            + (
+                f"预计窗口 {result['departure_at']} 至 {result['arrival_at']}。"
+                if departure
+                else "未定起飞时刻，仅显示相对时间。"
+            )
+            + f"当前查询/拖动位置在第 {cursor + 1} 航段，坐标 {position[0]:.6f}, {position[1]:.6f}，相对起飞 {elapsed:.0f} 秒。\n"
+            + (
+                f"当前/前方拐点 {next_turn['waypoint']}：{next_turn['direction']}转 {abs(next_turn['angle_deg']):g}°；{next_turn['reason']}。\n"
+                if next_turn
+                else "前方没有剩余计数拐点。\n"
+            )
+            + result["fleet"]["reason"]
+            + "\n计时依据："
+            + result["timing_source"]
+            + "。"
+            + result["limitation"]
+            + "\n建筑依据："
+            + result["building_basis"]["reason"]
+        )
+        return result
 
     def inspect_mission_plan(self, _args):
         """Explain the selected intake's saved planning evidence without inventing a new route or forecast."""

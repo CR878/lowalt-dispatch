@@ -181,4 +181,5 @@ def test_environment_tools_remain_registered():
         "check_landing_sites",
         "audit_route_provenance",
         "inspect_mission_plan",
+        "explain_route_details",
     }

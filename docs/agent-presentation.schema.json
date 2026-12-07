@@ -719,6 +719,35 @@
       "title": "RouteBlock",
       "type": "object"
     },
+    "RoutePointFocus": {
+      "additionalProperties": false,
+      "properties": {
+        "route_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Route Id",
+          "type": "string"
+        },
+        "inspection_digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Inspection Digest",
+          "type": "string"
+        },
+        "waypoint": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Waypoint",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "route_id",
+        "inspection_digest",
+        "waypoint"
+      ],
+      "title": "RoutePointFocus",
+      "type": "object"
+    },
     "TableBlock": {
       "additionalProperties": false,
       "properties": {
@@ -1244,6 +1273,17 @@
           ],
           "title": "Level",
           "type": "string"
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoutePointFocus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

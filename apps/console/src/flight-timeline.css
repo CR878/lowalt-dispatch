@@ -1,0 +1,127 @@
+.flight-timeline {
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 12px;
+}
+.workspace:has(.flight-timeline) {
+  height: auto;
+  max-height: none;
+}
+.map-panel:has(> .flight-timeline) {
+  height: auto;
+}
+.map-panel:has(> .flight-timeline) > .map-stage {
+  flex: none;
+  height: clamp(350px, 43vh, 620px);
+  min-height: 350px;
+}
+.flight-timeline header,
+.flight-timeline-controls,
+.flight-timeline-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.flight-timeline header {
+  margin-bottom: 10px;
+}
+.flight-timeline strong span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.flight-timeline button,
+.flight-timeline select,
+.flight-timeline input[type="number"] {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: inherit;
+  background: transparent;
+  padding: 6px;
+}
+.flight-timeline button {
+  display: flex;
+  cursor: pointer;
+}
+.flight-timeline input[type="range"] {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--purple);
+}
+.flight-timeline time {
+  min-width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+.flight-timeline time small {
+  display: block;
+  color: var(--muted);
+}
+.flight-timeline-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.flight-timeline-status {
+  margin-top: 9px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+}
+.flight-timeline output {
+  color: inherit;
+}
+.flight-timeline details {
+  margin-top: 9px;
+}
+.flight-timeline summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.flight-time-table {
+  max-height: 190px;
+  overflow: auto;
+  margin-top: 10px;
+}
+.flight-time-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.flight-time-table th,
+.flight-time-table td {
+  text-align: left;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.flight-time-table tr:hover {
+  background: color-mix(in srgb, var(--purple) 7%, transparent);
+}
+@media (max-width: 600px) {
+  .flight-timeline {
+    padding: 12px;
+  }
+  .flight-timeline header {
+    align-items: flex-start;
+  }
+  .flight-timeline strong span {
+    display: block;
+    margin-left: 0;
+    margin-top: 4px;
+  }
+  .flight-timeline-controls {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .flight-timeline-controls input[type="range"] {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .flight-timeline-status {
+    font-size: 10px;
+  }
+}

@@ -26,6 +26,7 @@ import { getCapabilities, getHealth, requestTurn, validDraft } from "./api";
 import { ClarificationCard } from "./ClarificationCard";
 import { RichText } from "./RichText";
 import { ResponseBlocks } from "./ResponseBlocks";
+import type { RoutePointFocus } from "./presentation";
 import { toolLabels } from "./types";
 import type {
   AssistantContext,
@@ -56,6 +57,8 @@ type Props = {
   context: AssistantContext;
   onDraft: (draft: AssistantDraft) => boolean;
   onFocus: (point: Point, label: string) => void;
+  onRoutePoint?: (focus: RoutePointFocus) => void;
+  canFocusRoutePoint?: (focus: RoutePointFocus) => boolean;
   onRoute: (route: PreviewRoute | null) => void;
   onPanel: (panel: PanelId) => void;
   onInjectTerrain: () => void;
@@ -677,6 +680,8 @@ export default function Assistant(props: Props) {
               {message.result?.presentation && (
                 <ResponseBlocks
                   presentation={message.result.presentation}
+                  onRoutePoint={props.onRoutePoint}
+                  canFocusRoutePoint={props.canFocusRoutePoint}
                   onRoute={(route) => {
                     setPreview(route);
                     setVisiblePreview(true);
@@ -1019,6 +1024,16 @@ export default function Assistant(props: Props) {
                   }
                 >
                   综合检查任务
+                </button>
+              )}
+              {props.context.active_route && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    send("解释当前航线的拐弯、预计耗时和飞机数量，并给我图表")
+                  }
+                >
+                  解读航线与时间轴
                 </button>
               )}
             </div>

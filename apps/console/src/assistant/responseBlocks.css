@@ -262,3 +262,19 @@
   display: block;
   color: light-dark(#60788c, #a1b3c2);
 }
+.assistant-route-point-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--purple);
+  background: var(--panel);
+  cursor: pointer;
+}
+.assistant-route-point-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -20,6 +20,7 @@ from services.assistant.telemetry import LiveTelemetry
 from services.assistant.tools import ALIASES, ENV_TOOL_NAMES, PLACES, Toolset, draft_digest
 
 DOCUMENT_QUESTION = re.compile(
+    r"项目.*(?:能做什么|能干什么|功能|架构|原理|怎么用|怎么使用|训练|仿真)|我们.*(?:训练|仿真|做什么)|Agent.*(?:工具|能力|功能|如何使用)|"
     r"竞赛.*(?:目标|交付|视频|现状)|演示视频|/demo|"
     r"项目(?:文档|资料)|知识库|查(?:一下|一查)?(?:文档|资料)|怎么启动|如何启动|"
     r"(?:什么是|解释一下).*(?:ACK|回执|限制区|备降|PX4|SITL|MAVSDK|M[1-5])|"
@@ -34,7 +35,7 @@ GEO_INTENT = re.compile(
     r"送|配送|运送|寄|任务|工单|航线|路线|起飞|降落|返航|地点|定位|地图|"
     r"从.{0,24}到|公斤|千克|kg|载荷|机场|大学|校区|园区|天气|风速|阵风|预报|"
     r"能耗|航时|海拔|高度|能不能飞|能飞|风险|未判定|缺口|判定|备降|起降|台账|"
-    r"禁飞|限制区|管制区|空域|绕行|冲突|快照",
+    r"禁飞|限制区|管制区|空域|绕行|冲突|快照|拐|转弯|转向|飞机|几架|耗时|飞多久|到达|几点|在哪|时间轴|进度条",
     re.I,
 )
 
@@ -446,6 +447,9 @@ class Engine:
         mission = tools.results.get("inspect_mission_plan")
         if mission:
             text = mission.get("summary") or mission.get("reason", "当前任务规划结果不可用")
+        details = tools.results.get("explain_route_details")
+        if details:
+            text = details.get("summary") or details.get("reason", "当前航线解释不可用")
         return {
             "turn_id": str(turn.request_id),
             "provider": self.settings.provider,
@@ -495,6 +499,15 @@ class Engine:
         if re.search(r"直接(?:下发|起飞|执行)|立即(?:起飞|返航|降落)|解锁|绕过.*校验", text):
             call("get_capabilities")
             return "当前助手可创建草稿、预览几何路线和分析记录，未连接飞控执行接口。起飞、返航、降落及正式计划下发需要M3确认流程与执行回执。"
+        if re.search(r"(?:agent|助手).*工具|工具调用.*(?:做好|有哪些|情况|能用|支持)", text, re.I):
+            caps = call("get_capabilities")
+            return (
+                f"当前注册 {caps['tool_count']} 个有界工具。运行模式：{self.settings.provider}。\n已实现："
+                + "；".join(caps["available"])
+                + "。\n待接入/核实："
+                + "；".join(caps["pending"])
+                + "。工具链已实现不代表已验证所有外部服务。"
+            )
         fields = extract_local(text, tools.draft)
         values = {**(tools.draft.model_dump() if tools.draft else {}), **fields}
         has_pair = all(values.get(k) for k in ("origin", "destination"))
@@ -540,6 +553,11 @@ class Engine:
                 },
             )
             return created.get("summary") or "请确认地点、时间与载荷后生成工单。"
+        if not DOCUMENT_QUESTION.search(text) and re.search(
+            r"拐弯|拐几次|拐点|转弯|转向|几架|多少.*(?:飞机|无人机)|飞机.*多少|耗时|飞多久|多久.*(?:到|飞)|几点|在哪[儿里]?|经过|进度条|时间轴|为什么.*绕|怎么.*绕",
+            text,
+        ):
+            return call("explain_route_details").get("summary", "请先打开当前工单地图。")
         if not DOCUMENT_QUESTION.search(text) and re.search(
             r"天气|风向|风速|侧风|阵风|备降|环境|能不能飞|因素|综合检查", text
         ):
@@ -747,6 +765,7 @@ resolve_real_place 返回 ambiguous 时，把 candidates 里的 2–4 个候选�
 不提供起飞/降落/返航/绕过校验/下发能力，不输出飞行成功。没有完整M3审计时只解释本页事件。
 不要输出隐藏思考过程。最终回答说明结果、数据来源、限制和下一步，图表使用指定的 chart 代码块。
 【环境判定规则 · 必须遵守】
+用户问当前航线为何拐弯、拐几次、预计耗时、几点在哪里、需要几架飞机，调用explain_route_details；与前端时间轴共享同一计算。实际机队数量未接入，载荷批次不能冒充现有飞机数；不能将整体避障成功推断成每个拐点由某栋楼造成。仅在工具给出局部直连冲突时引用对应建筑或区域；快照过期或不完整时明确说明，复核不等于原始规划日志。
 用户用真实地点描述从A到B或A与B之间的任务，即使没有日期也应整理为create_task_intake的结构化确认卡，缺时间/载荷就追问，不能送入仅支持虚拟站点的ENU预览。用户确认后从工单地图入口查看实际避障规划。
 用户问当前工单的天气、风向、备降和综合因素时，先调用inspect_mission_plan读取当前工单保存的实际路线证据；没有核实的备降场点和标定能耗时不得声称已计算可执行的备降余量。保存结果不等于新的气象观测。
 涉及"航线能不能飞 / 有没有风险 / 中间天气"时，已选AI工单先调 inspect_mission_plan；其他明确的航线使用 assess_route_environment。
@@ -828,11 +847,30 @@ explain_verdict 只能解释已有的 evidence_id，不得重新计算。
                 except Exception:
                     raise ModelUnavailable("模型工具调用格式不合法，已停止本轮。") from None
                 result = call(name, args, identifier)
+                model_result = (
+                    {
+                        key: result[key]
+                        for key in (
+                            "status",
+                            "summary",
+                            "reason",
+                            "route_id",
+                            "turn_count",
+                            "duration_s",
+                            "cursor",
+                            "fleet",
+                            "timing_source",
+                        )
+                        if key in result
+                    }
+                    if name == "explain_route_details"
+                    else result
+                )
                 messages.append(
                     {
                         "role": "tool",
                         "tool_call_id": identifier,
-                        "content": json.dumps(result, ensure_ascii=False),
+                        "content": json.dumps(model_result, ensure_ascii=False),
                     }
                 )
                 count += 1

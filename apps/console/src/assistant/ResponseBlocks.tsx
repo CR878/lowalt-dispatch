@@ -1,7 +1,11 @@
 import { ArrowUpRight, MapPin } from "lucide-react";
 import { ChartBlock } from "./ChartBlock";
 import { DataExport, DataTable } from "./DataTable";
-import type { Presentation, ResponseBlock } from "./presentation";
+import type {
+  Presentation,
+  ResponseBlock,
+  RoutePointFocus,
+} from "./presentation";
 import type { PreviewRoute } from "./types";
 import "./responseBlocks.css";
 import { TaskEvidenceCard } from "./TaskEvidenceCard";
@@ -115,9 +119,13 @@ function RoutePreview({
 export function ResponseBlocks({
   presentation,
   onRoute,
+  onRoutePoint,
+  canFocusRoutePoint,
 }: {
   presentation: Presentation;
   onRoute: (route: PreviewRoute) => void;
+  onRoutePoint?: (focus: RoutePointFocus) => void;
+  canFocusRoutePoint?: (focus: RoutePointFocus) => boolean;
 }) {
   return (
     <div className="assistant-response-blocks">
@@ -170,6 +178,21 @@ export function ResponseBlocks({
                   <div>
                     <strong>{item.title}</strong>
                     {item.detail && <p>{item.detail}</p>}
+                    {item.focus && (
+                      <button
+                        className="assistant-route-point-action"
+                        disabled={!canFocusRoutePoint?.(item.focus)}
+                        title={
+                          !canFocusRoutePoint?.(item.focus)
+                            ? "请加载与本条证据一致的工单路线；旧版本不能跳转"
+                            : "暂停演练并定位到对应航点"
+                        }
+                        onClick={() => onRoutePoint?.(item.focus!)}
+                      >
+                        <MapPin size={13} />
+                        定位航点 {item.focus.waypoint}
+                      </button>
+                    )}
                   </div>
                 </li>
               ))}
