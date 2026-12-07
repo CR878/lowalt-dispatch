@@ -147,6 +147,10 @@ struct TaskDetailPage {
               .fontSize(12)
               .fontColor('#D9ECF5')
               .margin({ top: 8 })
+            Text('地图上的航线时序是规划演练 · 未下发，不是实时遥测。')
+              .fontSize(12)
+              .fontColor('#D9ECF5')
+              .margin({ top: 4 })
           }
           .width('100%')
           .padding(16)

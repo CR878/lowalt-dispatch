@@ -3,6 +3,7 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { AlertStore } from '../client/AlertStore';
 import { AppHost } from '../client/AppHost';
 import { AssistantClient } from '../client/AssistantClient';
+import { DrillSession } from '../client/DrillSession';
 import { MapBridge } from '../client/MapBridge';
 import { SettingsStore } from '../client/SettingsStore';
 import { createDemoContext, DemoTerrainModel } from '../model/assistant_context';
@@ -24,6 +25,7 @@ import type {
   IntakeConfirmation,
   PresentationBlock,
   PreviewRoute,
+  RoutePointFocus,
   TerrainChange,
   ToolTrace,
   TurnRequest
@@ -517,6 +519,21 @@ struct AgentPage {
     router.pushUrl({ url: 'pages/MapPage' });
   }
 
+  private locateRoutePoint(target: RoutePointFocus): void {
+    if (!DrillSession.focusWaypoint(target)) {
+      this.errorText = DrillSession.consumeNotice();
+      return;
+    }
+    const evidence = DrillSession.getEvidence();
+    if (evidence !== null && evidence.drawOnEnu) {
+      MapBridge.setFocus(evidence.point, '航点 ' + String(evidence.waypoint) + ' · 规划演练');
+    }
+    router.pushUrl({
+      url: 'pages/MapPage',
+      params: { taskId: DrillSession.getTaskId(), routeId: target.route_id }
+    });
+  }
+
   private injectDemoTerrain(): void {
     this.terrain = this.terrainModel.inject();
     AlertStore.add('demo_terrain', '已注入演示地形变化', 'REV ' + String(this.terrain.revision) + ' · ' +
@@ -832,9 +849,16 @@ struct AgentPage {
         }, (doc: DocumentExcerpt) => doc.path + String(doc.start_line))
         if (message.result.presentation !== null) {
           ForEach(message.result.presentation.blocks, (block: PresentationBlock) => {
-            AssistantBlockView({ block: block, onRoute: (route: PreviewRoute) => {
-              this.showPreview(route);
-            } })
+            AssistantBlockView({
+              block: block,
+              onRoute: (route: PreviewRoute) => {
+                this.showPreview(route);
+              },
+              canFocus: (target: RoutePointFocus): boolean => DrillSession.canFocus(target),
+              onFocus: (target: RoutePointFocus): void => {
+                this.locateRoutePoint(target);
+              }
+            })
           }, (block: PresentationBlock, index: number) => String(index) + block.type + block.title)
         }
         if (message.result.task_status !== null) {

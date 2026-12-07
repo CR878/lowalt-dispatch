@@ -8,13 +8,16 @@ import {
   parseAssistantNdjson,
   parseAssistantPacket,
   parseCapabilities,
-  parsePlaceSearch
+  parsePlaceSearch,
+  readRouteInsight
 } from '../model/assistant_parse';
 import type {
   AssistantHealth,
   AssistantPacket,
   AssistantResult,
   Capabilities,
+  InsightRead,
+  InsightRequest,
   PlaceSearchResult,
   TurnRequest
 } from '../model/assistant_types';
@@ -48,6 +51,12 @@ export class AssistantClient {
   async searchPlaces(query: string): Promise<PlaceSearchResult> {
     const text = await this.send('GET', '/api/assistant/places/search?q=' + encodeURIComponent(query.trim()), null);
     return parsePlaceSearch(this.body(text));
+  }
+
+  /** 只读航线时序。鉴权头与 turn 相同，不规划、不取天气、不下发。 */
+  async navigationInsight(body: InsightRequest): Promise<InsightRead> {
+    const text = await this.send('POST', '/api/assistant/navigation/insight', JSON.stringify(body));
+    return readRouteInsight(this.body(text));
   }
 
   turn(request: TurnRequest, onPacket: (packet: AssistantPacket) => void): Promise<AssistantResult> {

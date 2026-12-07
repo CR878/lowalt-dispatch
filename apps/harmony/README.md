@@ -36,11 +36,40 @@ apps/harmony/
 | 任务列表 | `GET /tasks`，下拉刷新，进入详情或新建 |
 | 新建任务 | 任务单 `POST /tasks` → 场景 v0 `POST .../snapshots/from-scene` → `POST .../plan` |
 | 任务详情 | 任务单、最新快照、航线版本、备降余量；「重新规划」「在地图看」 |
-| 地图 | ArkUI Canvas，按 ENU 米画障碍、限制区、备降点和所选航线，可缩放、平移 |
+| 地图 | ArkUI Canvas，按 ENU 米画障碍、限制区、备降点和所选航线，可缩放、平移。选中航线后有「规划演练 · 未下发」时间轴 |
 | 告警 | 没有后端告警接口。规划 `found=false`、409 快照过期、请求失败或超时、`/health` 为 degraded，记在本机列表 |
 | 设置 | Mock / 真实接口、API 地址、测试连接（直接打 `/health`）。用 Preferences 记住 |
 
 顶部始终有数据源角标（`MOCK` 或 `真实接口`）、「仿真数据」提示以及 `3D背景：开/关` 快捷切换。场景和航线在服务端也会标成仿真。
+
+## 规划演练时间轴（未下发）
+
+地图页在已有航线或助手几何预览上读取只读时序，不新开计算接口，也不改任务规划。角标仍是仿真。演练位置只画在这张 ENU 草图上，不写入遥测，也不表示已经下发或正在飞行。
+
+请求：
+
+- `POST {assistantBase}/api/assistant/navigation/insight`
+- 头与助手 turn 相同：`Content-Type: application/json`、`X-Aeris-Request: 1`
+- 体与控制台 `useFlightPreview` 一致：`route_id`、`task_id`、`frame`、`source`、`waypoints`、`intake_id`、`scheduled_for`、`preview_speed_mps`
+- 鸿蒙航线和几何预览只有局部 ENU 米，所以 `frame` 固定为 `"ENU"`。没有 ENU 坐标就不请求，也不把经纬度画进 Canvas
+
+播放、暂停、重置、拖动和倍速（1 / 10 / 30 / 60）只改变观看进度。时刻用响应里的 `time_knots` 和 `waypoint_times`，手机端不另算一套 ETA。倍速不改变预计耗时。真实接口下可以把 `preview_speed_mps` 设在 0.5 到 100，服务端会返回新的时序。Mock 只用 `rawfile/mock/insight_v1.json`，而且只在航线 id 和航点与示例折线 `v1` 一致、又没有地速覆盖时套用；对不上就提示，不把示例时间套到别的航线上。
+
+面板写出响应里的 `timing_source` 和 `limitation`，标题是「规划演练 · 未下发」。
+
+助手富界面：
+
+- `presentation.version` 为 1 或 2 都会解析。带 `focus` 的时间线在服务端是版本 2
+- 时间线条目可以没有 `focus`。有的话只读取 `route_id`、`inspection_digest`（64 位小写十六进制）、`waypoint`（1 到 1000 的整数）
+- 合法时条目上出现「定位航点」。`inspection_digest` 或 `route_id` 与当前演练不一致、航点超出时刻表，或被标成实时遥测时，按钮禁用，并提示「请加载与本条证据一致的工单路线；旧版本不能跳转」
+- 不认识的富界面块（例如 `env_matrix`）跳过，不连累同一次回复里的 metrics、table、route、timeline
+- 校验通过后时间轴跳到该航点的 `elapsed_s` 并暂停。`frame` 为 `ENU` 时，Canvas 把镜头移到该点，画出该点前后的原折线，以及转向记录里的直连虚线，并显示 `turns[].reason` 和 `building_basis.reason`（快照可用时改为场景编号和抓取时间）。`building_features` 本期不解析、不绘制
+
+航点时刻表上的「定位航点」使用这一次 insight 自己的 `route_id` 和 `inspection_digest`，走同一套校验。助手时间线上的按钮则必须和这次 insight 一致。
+
+Mock 数据源不会为了演练去请求网络。真实接口失败时只在演练面板里显示原因，不把它记成飞控告警。
+
+这一部分的界面没有在 DevEco、HAP 或模拟器里跑过。能在云端复跑的是 `node test/check.mjs`，其中包含解析和演练状态机测试。
 
 ## 3D 无人机背景（CR30 旋转与零件循环拆解）
 

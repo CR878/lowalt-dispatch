@@ -1,9 +1,33 @@
 import { router } from '@kit.ArkUI';
 import { AlertStore } from '../client/AlertStore';
+import { AssistantClient } from '../client/AssistantClient';
+import { DrillSession } from '../client/DrillSession';
 import { MapBridge, MapFocus } from '../client/MapBridge';
+import { readRawText } from '../client/RawFile';
 import { Repository } from '../client/Repository';
-import type { PreviewRoute } from '../model/assistant_types';
+import { SettingsStore } from '../client/SettingsStore';
+import type { InsightRead, InsightRequest, PreviewRoute, RouteInsight, RoutePointFocus, WaypointTime } from '../model/assistant_types';
+import {
+  bindInsight,
+  drillPause,
+  drillReset,
+  drillScrub,
+  drillSetRate,
+  drillSetSpeed,
+  drillTick,
+  drillToggle,
+  elapsedLabel,
+  FOCUS_CHANGED_NOTICE,
+  insightRequestForEnu,
+  matchMockInsight,
+  previewInsightRequest,
+  rehearsalClock,
+  RouteEvidenceSketch,
+  routeEnuWaypoints,
+  sampleDrill
+} from '../model/drill_preview';
 import { ApiError } from '../model/errors';
+import { unwrapPayload } from '../model/json_read';
 import { collectBounds, MapBounds, polygonContains, zoneAt } from '../model/map_math';
 import { showNumber, showText } from '../model/show';
 import {
@@ -44,6 +68,15 @@ struct MapPage {
   @State pickedX: number = 0;
   @State pickedY: number = 0;
   @State hasPick: boolean = false;
+  @State drillProfile: RouteInsight | null = null;
+  @State drillSeconds: number = 0;
+  @State drillPlaying: boolean = false;
+  @State drillRate: number = 10;
+  @State drillMessage: string = '';
+  @State drillNotice: string = '';
+  @State drillHttp: boolean = false;
+  @State speedDraft: string = '';
+  @State drillEvidence: RouteEvidenceSketch | null = null;
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private context: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private viewW: number = 1;
@@ -64,6 +97,9 @@ struct MapPage {
   private previewDoc: PreviewRoute | null = null;
   private focusDoc: MapFocus | null = null;
   private focusApplied: boolean = false;
+  private insightToken: number = 0;
+  private drillTimer: number = -1;
+  private drillTickAt: number = 0;
   private activeZoneIds: string[] = [];
   private fitBounds: MapBounds = { minX: 0, maxX: 3000, minY: 0, maxY: 3000 };
 
@@ -81,12 +117,26 @@ struct MapPage {
       }
     }
     this.previewDoc = MapBridge.getPreview();
-    this.focusDoc = MapBridge.consumeFocus();
-    if (this.focusDoc !== null) {
-      this.detailText = this.focusDoc.label + ' · E ' + String(this.focusDoc.point[0]) + ' m / N ' +
-        String(this.focusDoc.point[1]) + ' m。位置来自所选工具结果或演示地形，不代表实测。';
+    const bridged = MapBridge.consumeFocus();
+    if (this.taskId.length === 0 && DrillSession.getTaskId().length > 0) {
+      this.taskId = DrillSession.getTaskId();
+      if (this.requestedRouteId.length === 0) {
+        this.requestedRouteId = DrillSession.getRouteId();
+      }
+    }
+    this.adoptSession(true);
+    if (this.drillEvidence === null && bridged !== null) {
+      this.focusDoc = bridged;
+      this.detailText = bridged.label + ' · E ' + String(bridged.point[0]) + ' m / N ' +
+        String(bridged.point[1]) + ' m。位置来自所选工具结果或演示地形，不代表实测。';
     }
     this.load();
+  }
+
+  aboutToDisappear(): void {
+    this.stopDrillTimer();
+    DrillSession.setClock(drillPause(DrillSession.getClock()));
+    this.drillPlaying = false;
   }
 
   private load(): void {
@@ -103,6 +153,9 @@ struct MapPage {
     if (this.taskId.length === 0) {
       if (this.previewDoc !== null) {
         this.summary = 'Agent 几何预览 · ' + String(this.previewDoc.waypoint_count) + ' 航点 · 未下发';
+        this.loadInsight();
+      } else if (DrillSession.current().profile === null) {
+        this.loadInsight();
       }
       return;
     }
@@ -143,6 +196,7 @@ struct MapPage {
       this.selectedRouteId = selected === null ? '' : selected.route_id;
       this.fit();
       this.redraw();
+      this.loadInsight();
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('地图航线', err);
     });
@@ -211,6 +265,7 @@ struct MapPage {
     if (this.showRoutes) {
       this.paintRoute();
       this.paintPreview();
+      this.paintRehearsal();
     }
     this.paintEndpoint(this.taskDoc === null ? null : this.taskDoc.origin, '起');
     this.paintEndpoint(this.taskDoc === null ? null : this.taskDoc.destination, '终');
@@ -381,6 +436,73 @@ struct MapPage {
     ctx.fillText(title, x + 8, y - 6);
   }
 
+  private paintRehearsal(): void {
+    const evidence = this.drillEvidence;
+    if (evidence !== null && evidence.drawOnEnu) {
+      this.paintPolyline(evidence.path, '#1D4E89', 4);
+      if (evidence.shortcut !== null) {
+        this.paintDashed(evidence.shortcut, '#B54708');
+      }
+    }
+    const profile = this.drillProfile;
+    if (profile === null || profile.frame !== 'ENU') {
+      return;
+    }
+    const sample = sampleDrill(profile, this.drillSeconds);
+    if (sample.point === null) {
+      return;
+    }
+    const x = this.sx(sample.point[0]);
+    const y = this.sy(sample.point[1]);
+    const ctx = this.context;
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#1D4E89';
+    ctx.fill();
+    ctx.strokeStyle = '#F7F8F7';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#10231E';
+    ctx.font = '12px sans-serif';
+    ctx.fillText('演练', x + 8, y - 8);
+  }
+
+  private paintDashed(points: number[][], color: string): void {
+    if (points.length < 2) {
+      return;
+    }
+    const ctx = this.context;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    for (let i = 1; i < points.length; i++) {
+      const x0 = this.sx(points[i - 1][0]);
+      const y0 = this.sy(points[i - 1][1]);
+      const x1 = this.sx(points[i][0]);
+      const y1 = this.sy(points[i][1]);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      if (length < 1) {
+        continue;
+      }
+      const ux = dx / length;
+      const uy = dy / length;
+      let cursor = 0;
+      let draw = true;
+      while (cursor < length) {
+        const next = Math.min(length, cursor + (draw ? 8 : 6));
+        if (draw) {
+          ctx.beginPath();
+          ctx.moveTo(x0 + ux * cursor, y0 + uy * cursor);
+          ctx.lineTo(x0 + ux * next, y0 + uy * next);
+          ctx.stroke();
+        }
+        cursor = next;
+        draw = !draw;
+      }
+    }
+  }
+
   private paintPick(): void {
     const x = this.sx(this.pickedX);
     const y = this.sy(this.pickedY);
@@ -476,6 +598,459 @@ struct MapPage {
         }
       }
     }
+  }
+
+  private adoptSession(recenter: boolean): void {
+    const snapshot = DrillSession.current();
+    this.drillProfile = snapshot.profile;
+    this.drillSeconds = snapshot.clock.seconds;
+    this.drillPlaying = snapshot.clock.playing;
+    this.drillRate = snapshot.clock.rate;
+    this.drillMessage = snapshot.message;
+    this.drillEvidence = snapshot.evidence;
+    this.drillHttp = SettingsStore.load().mode === 'http';
+    if (snapshot.evidence === null && this.focusDoc !== null && this.focusDoc.label.indexOf('规划演练') >= 0) {
+      this.focusDoc = null;
+    }
+    if (snapshot.evidence !== null) {
+      this.drillNotice = '';
+      if (snapshot.evidence.drawOnEnu) {
+        this.focusDoc = {
+          point: [snapshot.evidence.point[0], snapshot.evidence.point[1]],
+          label: '航点 ' + String(snapshot.evidence.waypoint) + ' · 规划演练'
+        };
+        if (recenter) {
+          this.focusApplied = false;
+          this.fit();
+        }
+        this.detailText = '规划演练 · 未下发\n航点 ' + String(snapshot.evidence.waypoint) + '\n' +
+          snapshot.evidence.reason + '\n' + snapshot.evidence.basis;
+      } else {
+        this.detailText = '规划演练 · 未下发\n航点 ' + String(snapshot.evidence.waypoint) +
+          '\n坐标不在局部 ENU 草图内，本期不落图。\n' + snapshot.evidence.reason + '\n' + snapshot.evidence.basis;
+      }
+    }
+    if (this.drillPlaying) {
+      this.startDrillTimer();
+    } else {
+      this.stopDrillTimer();
+    }
+    this.redraw();
+  }
+
+  private loadInsight(): void {
+    const speed = DrillSession.getClock().speed;
+    let request: InsightRequest | null = null;
+    let routeId = '';
+    let taskId = '';
+    if (this.routeDoc !== null && this.routeDoc.found) {
+      const source = this.routeDoc.planner_entry.length > 0 ? this.routeDoc.planner_entry : this.routeDoc.algorithm;
+      request = insightRequestForEnu(this.routeDoc.route_id, this.routeDoc.task_id, source,
+        routeEnuWaypoints(this.routeDoc), speed);
+      routeId = this.routeDoc.route_id;
+      taskId = this.routeDoc.task_id;
+    }
+    if (request === null && this.previewDoc !== null) {
+      request = previewInsightRequest(this.previewDoc, speed);
+      if (request !== null) {
+        routeId = request.route_id;
+      }
+    }
+    const token = this.insightToken + 1;
+    this.insightToken = token;
+    if (request === null) {
+      this.failInsight(token, routeId, taskId, '没有可演练的局部 ENU 航线。');
+      return;
+    }
+    const body = request;
+    const settings = SettingsStore.load();
+    this.drillHttp = settings.mode === 'http';
+    if (settings.mode !== 'http') {
+      this.applyLocalInsight(token, routeId, taskId, body);
+      return;
+    }
+    this.drillMessage = '正在读取规划演练…';
+    let client: AssistantClient;
+    try {
+      client = new AssistantClient(settings.assistantBase);
+    } catch (err) {
+      const caught: Object = err as Object;
+      const message = caught instanceof Error ? caught.message : '助手地址不可用';
+      this.failInsight(token, routeId, taskId, message);
+      return;
+    }
+    client.navigationInsight(body).then((read: InsightRead) => {
+      if (token !== this.insightToken) {
+        return;
+      }
+      DrillSession.replace(routeId, taskId, bindInsight(read, body));
+      this.adoptSession(DrillSession.getEvidence() !== null);
+    }).catch((err: Object) => {
+      if (token !== this.insightToken) {
+        return;
+      }
+      const message = err instanceof Error ? err.message : '航线时序不可用';
+      this.failInsight(token, routeId, taskId, message);
+    });
+  }
+
+  private applyLocalInsight(token: number, routeId: string, taskId: string, request: InsightRequest): void {
+    try {
+      const read = matchMockInsight(unwrapPayload(readRawText('mock/insight_v1.json')), request);
+      if (token !== this.insightToken) {
+        return;
+      }
+      DrillSession.replace(routeId, taskId, read);
+      this.adoptSession(DrillSession.getEvidence() !== null);
+    } catch (err) {
+      const caught: Object = err as Object;
+      const message = caught instanceof Error ? caught.message : '示例演练样例无法解析';
+      this.failInsight(token, routeId, taskId, message);
+    }
+  }
+
+  private failInsight(token: number, routeId: string, taskId: string, message: string): void {
+    if (token !== this.insightToken) {
+      return;
+    }
+    const failed: InsightRead = {
+      playable: false,
+      status: 'unavailable',
+      reason: message,
+      profile: null
+    };
+    DrillSession.replace(routeId, taskId, failed);
+    this.adoptSession(false);
+  }
+
+  private locateWaypoint(waypoint: number): void {
+    const profile = this.drillProfile;
+    if (profile === null) {
+      return;
+    }
+    const target: RoutePointFocus = {
+      route_id: profile.route_id,
+      inspection_digest: profile.inspection_digest,
+      waypoint: waypoint
+    };
+    if (!DrillSession.focusWaypoint(target)) {
+      this.drillNotice = FOCUS_CHANGED_NOTICE;
+      return;
+    }
+    this.drillNotice = '';
+    this.adoptSession(true);
+  }
+
+  private toggleDrill(): void {
+    const profile = this.drillProfile;
+    if (profile === null) {
+      return;
+    }
+    const next = drillToggle(DrillSession.getClock(), profile.duration_s);
+    DrillSession.setClock(next);
+    this.drillSeconds = next.seconds;
+    this.drillPlaying = next.playing;
+    if (next.playing) {
+      this.startDrillTimer();
+    } else {
+      this.stopDrillTimer();
+    }
+    this.redraw();
+  }
+
+  private resetDrill(): void {
+    const next = drillReset(DrillSession.getClock());
+    DrillSession.setClock(next);
+    this.drillSeconds = next.seconds;
+    this.drillPlaying = false;
+    this.stopDrillTimer();
+    this.redraw();
+  }
+
+  private scrubDrill(value: number): void {
+    const profile = this.drillProfile;
+    if (profile === null) {
+      return;
+    }
+    const next = drillScrub(DrillSession.getClock(), value, profile.duration_s);
+    DrillSession.setClock(next);
+    this.drillSeconds = next.seconds;
+    this.drillPlaying = false;
+    this.stopDrillTimer();
+    this.redraw();
+  }
+
+  private setDrillRate(rate: number): void {
+    const next = drillSetRate(DrillSession.getClock(), rate);
+    DrillSession.setClock(next);
+    this.drillRate = next.rate;
+  }
+
+  private commitSpeed(text: string): void {
+    if (text.length === 0) {
+      if (DrillSession.getClock().speed === null) {
+        return;
+      }
+      DrillSession.setClock(drillSetSpeed(DrillSession.getClock(), null));
+      this.drillPlaying = false;
+      this.stopDrillTimer();
+      this.loadInsight();
+      return;
+    }
+    const parsed = Number(text);
+    if (!Number.isFinite(parsed) || parsed < 0.5 || parsed > 100) {
+      return;
+    }
+    if (DrillSession.getClock().speed === parsed) {
+      return;
+    }
+    DrillSession.setClock(drillSetSpeed(DrillSession.getClock(), parsed));
+    this.drillPlaying = false;
+    this.stopDrillTimer();
+    this.loadInsight();
+  }
+
+  private clearEvidence(): void {
+    const current = DrillSession.current();
+    DrillSession.apply({
+      routeId: current.routeId,
+      taskId: current.taskId,
+      profile: current.profile,
+      clock: current.clock,
+      evidence: null,
+      message: current.message
+    });
+    this.drillEvidence = null;
+    this.focusDoc = null;
+    this.redraw();
+  }
+
+  private startDrillTimer(): void {
+    this.stopDrillTimer();
+    this.drillTickAt = Date.now();
+    this.drillTimer = setInterval(() => {
+      const now = Date.now();
+      const wall = (now - this.drillTickAt) / 1000;
+      this.drillTickAt = now;
+      const duration = this.drillProfile === null ? 0 : this.drillProfile.duration_s;
+      const next = drillTick(DrillSession.getClock(), wall, duration);
+      DrillSession.setClock(next);
+      this.drillSeconds = next.seconds;
+      this.drillPlaying = next.playing;
+      if (!next.playing) {
+        this.stopDrillTimer();
+      }
+      this.redraw();
+    }, 100);
+  }
+
+  private stopDrillTimer(): void {
+    if (this.drillTimer >= 0) {
+      clearInterval(this.drillTimer);
+      this.drillTimer = -1;
+    }
+  }
+
+  private rehearsalStatus(): string {
+    const profile = this.drillProfile;
+    if (profile === null) {
+      return '';
+    }
+    const sample = sampleDrill(profile, this.drillSeconds);
+    let place = '坐标不在 ENU 草图内';
+    if (profile.frame === 'ENU' && sample.point !== null) {
+      place = 'E ' + oneDecimal(sample.point[0]) + ' / N ' + oneDecimal(sample.point[1]) + ' m';
+    }
+    return rehearsalClock(sample.at) + '  +' + elapsedLabel(this.drillSeconds) + '  ·  航段 ' +
+      String(sample.index + 1) + '  ·  ' + place + '  ·  ' + oneDecimal(sample.fraction * 100) + '%';
+  }
+
+  @Builder
+  rateButton(rate: number) {
+    Button(String(rate) + '×')
+      .height(30)
+      .fontSize(12)
+      .backgroundColor(this.drillRate === rate ? '#0B6E4F' : '#355C7D')
+      .onClick(() => {
+        this.setDrillRate(rate);
+      })
+  }
+
+  @Builder
+  drillPanel() {
+    Column() {
+      Row() {
+        Text('航线时序')
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#10231E')
+        Text('规划演练 · 未下发')
+          .fontSize(12)
+          .fontColor('#7A4E00')
+          .margin({ left: 8 })
+        Text('仿真')
+          .fontSize(12)
+          .fontColor('#0B6E4F')
+          .margin({ left: 8 })
+      }
+      .width('100%')
+      Text('不是实时遥测，也不会下发。')
+        .width('100%')
+        .fontSize(11)
+        .fontColor('#52655E')
+      if (this.drillProfile === null) {
+        Text(this.drillMessage.length === 0 ? '正在读取规划演练…' : this.drillMessage)
+          .width('100%')
+          .fontSize(12)
+          .fontColor('#52655E')
+          .margin({ top: 6 })
+      } else {
+        Text(this.drillProfile.timing_source)
+          .width('100%')
+          .fontSize(11)
+          .fontColor('#52655E')
+          .margin({ top: 4 })
+        Text(this.drillProfile.limitation)
+          .width('100%')
+          .fontSize(11)
+          .fontColor('#52655E')
+          .margin({ top: 2 })
+        if (this.drillNotice.length > 0) {
+          Text(this.drillNotice)
+            .width('100%')
+            .fontSize(11)
+            .fontColor('#7A4E00')
+            .margin({ top: 2 })
+        }
+        Text(this.rehearsalStatus())
+          .width('100%')
+          .fontSize(12)
+          .fontColor('#10231E')
+          .margin({ top: 4 })
+        Row({ space: 6 }) {
+          Button(this.drillPlaying ? '暂停' : '播放')
+            .height(30)
+            .fontSize(12)
+            .backgroundColor('#0B6E4F')
+            .onClick(() => {
+              this.toggleDrill();
+            })
+          Button('重置')
+            .height(30)
+            .fontSize(12)
+            .backgroundColor('#355C7D')
+            .onClick(() => {
+              this.resetDrill();
+            })
+          this.rateButton(1)
+          this.rateButton(10)
+          this.rateButton(30)
+          this.rateButton(60)
+        }
+        .width('100%')
+        .margin({ top: 6 })
+        Slider({
+          value: this.drillSeconds,
+          min: 0,
+          max: this.drillProfile.duration_s,
+          step: 0.1,
+          style: SliderStyle.OutSet
+        })
+          .width('100%')
+          .margin({ top: 4 })
+          .onChange((value: number, _mode: SliderChangeMode) => {
+            this.scrubDrill(value);
+          })
+        Text('起飞 ' + rehearsalClock(this.drillProfile.departure_at) + '  ·  预计到达 ' +
+          rehearsalClock(this.drillProfile.arrival_at))
+          .width('100%')
+          .fontSize(11)
+          .fontColor('#31433D')
+          .margin({ top: 4 })
+        if (this.drillHttp) {
+          TextInput({ text: this.speedDraft, placeholder: '演练地速覆盖值 m/s，空则用保存结果' })
+            .width('100%')
+            .height(36)
+            .margin({ top: 6 })
+            .onChange((value: string) => {
+              this.speedDraft = value;
+              this.commitSpeed(value);
+            })
+        } else {
+          Text('示例样例使用文件中的时刻，手机端不重算地速。')
+            .width('100%')
+            .fontSize(11)
+            .fontColor('#52655E')
+            .margin({ top: 4 })
+        }
+        if (this.drillEvidence !== null) {
+          Text('航点 ' + String(this.drillEvidence.waypoint) + ' · 直连核对')
+            .width('100%')
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#10231E')
+            .margin({ top: 6 })
+          Text(this.drillEvidence.reason)
+            .width('100%')
+            .fontSize(11)
+            .fontColor('#31433D')
+            .margin({ top: 2 })
+          Text(this.drillEvidence.basis)
+            .width('100%')
+            .fontSize(11)
+            .fontColor('#52655E')
+            .margin({ top: 2 })
+          Text('蓝线：原折线段。虚线：直连假设。本期不画建筑范围。')
+            .width('100%')
+            .fontSize(11)
+            .fontColor('#52655E')
+            .margin({ top: 2 })
+          Button('清除航点定位')
+            .height(30)
+            .fontSize(12)
+            .margin({ top: 4 })
+            .backgroundColor('#59666F')
+            .onClick(() => {
+              this.clearEvidence();
+            })
+        }
+        Scroll() {
+          Column() {
+            ForEach(this.drillProfile.waypoint_times, (row: WaypointTime) => {
+              Row() {
+                Text('航点 ' + String(row.waypoint) + '  +' + elapsedLabel(row.elapsed_s) + '  ' +
+                  rehearsalClock(row.at))
+                  .layoutWeight(1)
+                  .fontSize(11)
+                  .fontColor('#31433D')
+                Button('定位航点 ' + String(row.waypoint))
+                  .height(28)
+                  .fontSize(11)
+                  .backgroundColor('#355C7D')
+                  .onClick(() => {
+                    this.locateWaypoint(row.waypoint);
+                  })
+              }
+              .width('100%')
+              .margin({ top: 4 })
+            }, (row: WaypointTime) => String(row.waypoint))
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+        }
+        .width('100%')
+        .height(96)
+        .margin({ top: 6 })
+        .scrollBar(BarState.Auto)
+      }
+    }
+    .width('100%')
+    .padding(10)
+    .margin({ left: 12, right: 12, top: 6 })
+    .backgroundColor('#F0F7F3')
+    .border({ width: 1, color: '#D5E0DA' })
+    .borderRadius(10)
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -612,6 +1187,7 @@ struct MapPage {
                   this.detailText = route.route_id + ' · ' + route.algorithm + '\n长度：' + showNumber(route.length_m) +
                     ' m\n快照：' + route.snapshot_id + '\n余量：' + route.margin_status + '；' + route.margin_detail;
                   this.redraw();
+                  this.loadInsight();
                 })
             }, (route: RouteRecord) => route.route_id)
           }
@@ -621,6 +1197,9 @@ struct MapPage {
         .height(38)
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
+        if (this.pickTarget.length === 0) {
+          this.drillPanel()
+        }
         Text(this.detailText)
           .width('100%')
           .maxLines(4)
@@ -656,6 +1235,7 @@ struct MapPage {
               .onClick(() => {
                 this.previewDoc = null;
                 MapBridge.setPreview(null);
+                this.loadInsight();
                 this.redraw();
               })
           }
@@ -680,6 +1260,12 @@ struct MapPage {
     .width('100%')
     .height('100%')
   }
+}
+
+function oneDecimal(value: number): string {
+  const scaled = Math.round(value * 10) / 10;
+  const text = String(scaled);
+  return text.indexOf('.') < 0 ? text + '.0' : text;
 }
 
 function lengthPx(value: Length): number {

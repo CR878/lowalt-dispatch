@@ -194,11 +194,96 @@ export interface ChartSpec {
   data: ChartDatum[];
 }
 
+/** 助手时间线可选动作。只含路线、复核摘要和航点序号，不含 URL。 */
+export interface RoutePointFocus {
+  route_id: string;
+  inspection_digest: string;
+  waypoint: number;
+}
+
 export interface TimelineItem {
   time: string;
   title: string;
   detail: string;
   level: string;
+  focus: RoutePointFocus | null;
+}
+
+export interface BuildingBasis {
+  status: string;
+  scene_id: string;
+  fetched_at: string;
+  reason: string;
+}
+
+export interface TimeKnot {
+  distance_m: number;
+  elapsed_s: number;
+}
+
+export interface WaypointTime {
+  waypoint: number;
+  point: number[];
+  distance_m: number;
+  elapsed_s: number;
+  at: string | null;
+}
+
+export interface RouteTurn {
+  waypoint: number;
+  angle_deg: number;
+  direction: string;
+  distance_m: number;
+  elapsed_s: number;
+  reason: string;
+  before_waypoint: number;
+  after_waypoint: number;
+  building_ids: string[];
+  zone_ids: string[];
+  path_building_clear: boolean | null;
+}
+
+/** POST /api/assistant/navigation/insight 的可播放结果。建筑 GeoJSON 不进入页面。 */
+export interface RouteInsight {
+  status: string;
+  route_id: string;
+  intake_id: string | null;
+  frame: string;
+  inspection_digest: string;
+  building_basis: BuildingBasis;
+  source: string;
+  length_m: number;
+  duration_s: number;
+  departure_at: string | null;
+  arrival_at: string | null;
+  timing_source: string;
+  speed_mps: number | null;
+  time_knots: TimeKnot[];
+  waypoint_times: WaypointTime[];
+  turns: RouteTurn[];
+  turn_count: number;
+  is_simulated: boolean;
+  dispatch_enabled: boolean;
+  limitation: string;
+}
+
+export interface InsightRead {
+  playable: boolean;
+  status: string;
+  reason: string;
+  profile: RouteInsight | null;
+}
+
+/** 与控制台 useFlightPreview 提交的只读请求体一致。 */
+export interface InsightRequest {
+  route_id: string;
+  task_id: string | null;
+  frame: string;
+  source: string;
+  waypoints: number[][];
+  intake_id: string | null;
+  scheduled_for: string | null;
+  preview_speed_mps: number | null;
 }
 
 /** 解析后按 type 使用对应字段；不支持的块不会进入页面。 */
