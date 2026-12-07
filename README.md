@@ -23,7 +23,7 @@ v0.1 —— 骨架 + 一条能跑通的评测管道。
 - `validator/` —— **独立校验器**：只读航线航点，按自己的采样重新判净空、限制区（按生效时刻）、载荷、能量、备降可达性
 - `agent/` —— M3 决策、审计恢复、M2适配、草稿确认与云服务基础接口；[最新运行与待办](docs/M3_2026-11-10基础接入与下一步.md)。本地可联调，真实MaaS/云资源/飞控仍待接入
 - `eval/` —— 评测 harness，一条命令跑 20 场景 × 3 种子 × 3 算法，产出带溯源 meta 的 CSV
-- `tests/` + `services/assistant/tests/` —— 公共契约、规划校验、M3/M4与助手集成测试；本机全量 **313 passed / 4 skipped**（2026-11-15 实跑，317 项收集）；定向回归与浏览器测试的历史记录见事实文档
+- `tests/` + `services/assistant/tests/` —— 公共契约、规划校验、M3/M4与助手集成测试。2026-11-15 那次本机实跑的历史记录是 **313 passed / 4 skipped**（317 项收集）。这不是本次收尾分支的结果，也不是 2026-12-07 云端验收已经全部通过。定向回归与浏览器测试的历史记录见事实文档；其中 2026-11-19 的 500 passed / 6 skipped 同样只是当天 Kimi 环境的记录
 - [`apps/console/`](apps/console/README.md) —— AERIS React/MapLibre 控制台：真实底图与选点、2D/3D、M4/PX4 SITL 实时遥测或演示回放、地形版本变化、事件流、候选方案和调度助手
 - [`apps/harmony/`](apps/harmony/README.md) —— 鸿蒙 NEXT / ArkTS 手机端：五个原生核心模块、任务审核、实时遥测快照与完整 Web 控制台入口；源码工程，尚待 DevEco 编译与真机验证
 - [`services/assistant/`](services/assistant/README.md) —— 控制台本地工具服务、MaaS 工具调用适配与地点搜索；默认规则演示，不下发飞控
