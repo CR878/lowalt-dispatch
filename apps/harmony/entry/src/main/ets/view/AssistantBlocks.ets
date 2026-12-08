@@ -7,7 +7,7 @@ export struct AssistantBlockView {
   @Prop block: PresentationBlock | null = null;
   onRoute: (route: PreviewRoute) => void = (_route: PreviewRoute) => {};
   canFocus: (target: RoutePointFocus) => boolean = (_target: RoutePointFocus) => false;
-  onFocus: (target: RoutePointFocus) => void = (_target: RoutePointFocus) => {};
+  onRoutePointFocus: (target: RoutePointFocus) => void = (_target: RoutePointFocus) => {};
 
   build() {
     if (this.block !== null) {
@@ -85,7 +85,7 @@ export struct AssistantBlockView {
                   .enabled(this.canFocus(item.focus))
                   .onClick(() => {
                     if (item.focus !== null && this.canFocus(item.focus)) {
-                      this.onFocus(item.focus);
+                      this.onRoutePointFocus(item.focus);
                     }
                   })
                 if (!this.canFocus(item.focus)) {

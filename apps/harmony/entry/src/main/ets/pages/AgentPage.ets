@@ -855,7 +855,7 @@ struct AgentPage {
                 this.showPreview(route);
               },
               canFocus: (target: RoutePointFocus): boolean => DrillSession.canFocus(target),
-              onFocus: (target: RoutePointFocus): void => {
+              onRoutePointFocus: (target: RoutePointFocus): void => {
                 this.locateRoutePoint(target);
               }
             })
