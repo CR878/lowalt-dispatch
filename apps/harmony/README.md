@@ -69,7 +69,7 @@ apps/harmony/
 
 Mock 数据源不会为了演练去请求网络。真实接口失败时只在演练面板里显示原因，不把它记成飞控告警。
 
-这一部分的界面没有在 DevEco、HAP 或模拟器里跑过。能在云端复跑的是 `node test/check.mjs`，其中包含解析和演练状态机测试。
+写下本节时，这一部分没有在 DevEco、HAP 或模拟器里跑过；能在云端复跑的是 `node test/check.mjs`（解析和演练状态机）。2026-12-08 用户 Mac（DevEco）已编出未签名 HAP，并在 Mate 90 Pro 模拟器走通「规划演练 · 未下发」与航点定位，见根目录《事实文档.md》当天记录。那次未签名、非真机、非真实后端；模拟器 3D Web 背景为 WEBGL UNAVAILABLE，不否定二维 Canvas 演练。
 
 ## 3D 无人机背景（CR30 旋转与零件循环拆解）
 
@@ -104,7 +104,7 @@ Network Kit 从 API 18 起默认允许明文；目标 SDK 26 可以用组件级�
 
 权限：`ohos.permission.INTERNET`、`ohos.permission.GET_NETWORK_INFO`。后者只用来在首页显示当前是 Wi-Fi、蜂窝还是没有默认网络。
 
-本机没有装上命令行工具，**没有用 hvigor 实际编过这个配置**。DevEco Studio 26.0.0 Release 打开后如果改写 `modelVersion` 或提示兼容版本字符串不合法，以 IDE 的修正为准，不要升到 26.0.1 Beta。
+写下本节时那台机器没有装上命令行工具，当时**没有用 hvigor 编过这个配置**。2026-12-08 用户 Mac 上的未签名 `hvigorw assembleHap` 见《事实文档.md》当天记录。DevEco Studio 26.0.0 Release 打开后如果改写 `modelVersion` 或提示兼容版本字符串不合法，以 IDE 的修正为准，不要升到 26.0.1 Beta。
 
 ## 用 DevEco Studio 打开
 
@@ -143,7 +143,7 @@ Mock 的规划**不是** A*。终点落在已生效限制区多边形里时返�
 
 ## 已验证
 
-下面几段是最初写下本节时那台 Linux 机器的历史记录，不是 2026-12-07 云端验收已经完成 DevEco 编译、HAP、Previewer、模拟器或真机。云端若只复跑 `node test/check.mjs`，以当次命令输出为准，不要把本节改写成已编译通过或已真机验收。
+下面几段是最初写下本节时那台 Linux 机器的历史记录，不是 2026-12-07 云端验收已经完成 DevEco 编译、HAP、Previewer、模拟器或真机。云端若只复跑 `node test/check.mjs`，以当次命令输出为准，不要把本节改写成已编译通过或已真机验收。2026-12-08 用户 Mac 的未签名 HAP 与模拟器演练记在根目录《事实文档.md》；那次不能写成已签名、真机或真实后端。
 
 在那台机器上做了下面这些，当时都通过了。
 
@@ -178,7 +178,7 @@ curl -sS -H 'content-type: application/json' -d '{}' \
 
 ## 没能验证
 
-Command Line Tools 没有装上。官方下载页 `https://developer.huawei.com/consumer/cn/download/command-line` 在这台机器上返回 **403**，下载需要华为开发者账号，页面也要求登录后才能取 Linux 包（文件名类似 `commandline-tools-linux-x64-26.0.0.851.zip`）。因此下面几项**没有运行**：
+下面这份清单属于最初写下本节的那台 Linux 机器，以及 2026-12-07 云端未跑 DevEco 的记录，不是「此后没有任何一次 HAP」。2026-12-08 用户 Mac 已跑通未签名 `hvigorw assembleHap` 和模拟器安装，见《事实文档.md》；真机、签名、AGC 内测和真实后端仍未做。当时这台 Linux 机器上 Command Line Tools 没有装上。官方下载页 `https://developer.huawei.com/consumer/cn/download/command-line` 返回 **403**，下载需要华为开发者账号，页面也要求登录后才能取 Linux 包（文件名类似 `commandline-tools-linux-x64-26.0.0.851.zip`）。因此下面几项在那台机器上**没有运行**：
 
 - `ohpm install`
 - `codelinter`
