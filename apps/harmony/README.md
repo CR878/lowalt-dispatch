@@ -1,10 +1,10 @@
 # HarmonyOS 手机端（第一期）
 
-原生 HarmonyOS 应用，ArkTS + ArkUI 声明式，Stage 模型（UIAbility），Hvigor 工程，三方库走 ohpm。不使用 Flutter、React Native 或 ArkUI-X，也不使用 Map Kit。
+原生 HarmonyOS 应用，ArkTS + ArkUI 声明式，Stage 模型（UIAbility），Hvigor 工程，三方库走 ohpm。不使用 Flutter、React Native 或 ArkUI-X。
 
-这一期只对接仓库里的 FastAPI（默认端口 8000）。手机端可以看健康状态、任务、场景和航线，也可以提交任务单、从场景生成快照、请求规划。**不下发飞控或执行指令。**
+这一期只对接仓库里的 FastAPI（默认端口 8000）。手机端可以看健康状态、任务、场景和航线，也可以提交任务单、从场景生成快照、请求规划。**不下发飞控或执行指令。** `dispatch_enabled` / `operationally_approved` 保持关闭。
 
-界面是简体中文。坐标按局部 ENU 米绘制，不是经纬度。
+界面是简体中文。业务坐标仍是局部 ENU 米。地图页用上海显示锚点把 ENU 换成经纬度，只用于底图显示，不回写规划器或后端。
 
 ## 工程结构
 
@@ -36,7 +36,7 @@ apps/harmony/
 | 任务列表 | `GET /tasks`，下拉刷新，进入详情或新建 |
 | 新建任务 | 任务单 `POST /tasks` → 场景 v0 `POST .../snapshots/from-scene` → `POST .../plan` |
 | 任务详情 | 任务单、最新快照、航线版本、备降余量；「重新规划」「在地图看」 |
-| 地图 | ArkUI Canvas，按 ENU 米画障碍、限制区、备降点和所选航线，可缩放、平移。选中航线后有「规划演练 · 未下发」时间轴 |
+| 地图 | 默认是街道或卫星底图加仿真叠层。灰格 ENU 只在「ENU示意」次级页。选中航线后有贴底的「规划演练 · 未下发」时间轴 |
 | 告警 | 没有后端告警接口。规划 `found=false`、409 快照过期、请求失败或超时、`/health` 为 degraded，记在本机列表 |
 | 设置 | Mock / 真实接口、API 地址、测试连接（直接打 `/health`）。用 Preferences 记住 |
 
@@ -44,7 +44,7 @@ apps/harmony/
 
 ## 规划演练时间轴（未下发）
 
-地图页在已有航线或助手几何预览上读取只读时序，不新开计算接口，也不改任务规划。角标仍是仿真。演练位置只画在这张 ENU 草图上，不写入遥测，也不表示已经下发或正在飞行。
+地图页在已有航线或助手几何预览上读取只读时序，不新开计算接口，也不改任务规划。角标仍是仿真。演练位置画在地理底图上（ENU 示意页也会画同一点），不写入遥测，也不表示已经下发或正在飞行。
 
 请求：
 
@@ -70,6 +70,36 @@ apps/harmony/
 Mock 数据源不会为了演练去请求网络。真实接口失败时只在演练面板里显示原因，不把它记成飞控告警。
 
 写下本节时，这一部分没有在 DevEco、HAP 或模拟器里跑过；能在云端复跑的是 `node test/check.mjs`（解析和演练状态机）。2026-12-08 用户 Mac（DevEco）已编出未签名 HAP，并在 Mate 90 Pro 模拟器走通「规划演练 · 未下发」与航点定位，见根目录《事实文档.md》当天记录。那次未签名、非真机、非真实后端；模拟器 3D Web 背景为 WEBGL UNAVAILABLE，不否定二维 Canvas 演练。
+
+## 地图底图（视觉 v1 + 地图可信度 v1.1）
+
+主地图不是灰格。进入 `pages/MapPage` 时，底下先铺已经配准到显示锚点的离线街道图，保证第一眼是街道而不是空白或灰格；同时按下面的顺序尝试更靠近系统地图的底图，成功才盖上去。任何一级失败都不把灰格 ENU 画布放回主界面。
+
+| 顺序 | 路径 | 什么时候停在这里 |
+|---|---|---|
+| P0 | `view/GeoMapView.ets` 里的 HarmonyOS Map Kit（`@kit.MapKit`） | 地图 `mapLoad` 成功，并且 WGS84↔GCJ-02 转换可用。卫星图从 API 20 起；更低版本把「卫星」置灰，并写「当前系统版本不支持卫星图」 |
+| P1 | `view/WebGeoMap.ets` 加载 `rawfile/geomap/map.html` | P0 回调失败、5 秒没有底图，或 GCJ-02 转换抛错。页面用栅格瓦片，不依赖 WebGL。街道是 OpenStreetMap，卫星是 EOX Sentinel-2 cloudless |
+| P2 | `view/EnuSketchCanvas.ets` 叠在 `rawfile/geomap/street.png` / `satellite.jpg` 上 | P0 和 P1 都失败，或还在探测。这是模拟器上预期能看见的底图 |
+
+显示锚点与 `apps/console/src/geo.ts` 相同，在上海，不是深圳湾：
+
+- `DEMO_ANCHOR = [121.4737, 31.2304]`
+- `enuToLngLat([x, y]) = [121.4737 + x/95188.9, 31.2304 + y/111320]`
+- `lngLatToEnu` 是上面的逆运算
+
+实现在 `common/EnuGeo.ets`。自检三点：`(0,0) → (121.473700, 31.230400)`，`(150,150) → (121.475276, 31.231747)`，`(3000,3000) → (121.505216, 31.257349)`。
+
+P2 街道图由 OpenStreetMap 道路、水系矢量画成浅色图（© OpenStreetMap contributors）。CARTO Positron 现在要 API key，这里不编造密钥。卫星图是 EOX 的 Sentinel-2 cloudless 2021 切片（CC BY 4.0，包含修改后的 Copernicus Sentinel 数据）。四角写在 `rawfile/geomap/bounds.json`，和 `OFFLINE_IMAGE_BOUNDS` 对齐。这是显示锚点叠加，左下角常驻「显示锚点叠加 · 非测绘配准」；走 P2 时再加「离线底图 · 演示用」。
+
+P0 需要在 AGC 开通地图服务，并在开通后重新申请调试 Profile、手动签名。`module.json5` **没有**填写 `client_id`：规范写明从 5.0.2(14) 起通常不需要，真要填也只能由用户在 AGC 取，不能写占位密钥。Map Kit 在模拟器上经常是空白；空白或 5 秒超时会离开 P0。
+
+顶栏「ENU示意」进入 `pages/EnuSketchPage`。那一页才是原来的灰格 Canvas，顶部常驻「局部 ENU 示意 · 非地理底图」，并保留图层开关、点选、缩放和全览。地图页不挂 `Drone3DBackground`。
+
+演练面板贴在底图下沿，默认折叠（`drillDetailOpen = false`）。折叠时仍能播放、暂停、重置、倍速和拖动时间轴，并看得到「规划演练 · 未下发」「仿真」「不是实时遥测，也不会下发。」展开后才是时刻来源、限制说明、起飞到达、直连核对和航点列表。定位航点成功会把面板展开。仿真标签用棕橙色，不用品牌绿。
+
+选点仍回填 ENU 米（`MapBridge.setPick` 不变）。主地图点击先得到经纬度，再 `lngLatToEnu`。若将来换成没有配准信息的离线底图，选点会提示「当前为离线底图，选点请在 ENU 示意中完成」。当前这份预置影像是配准过的，选点留在主地图。
+
+本段写入时，这台环境没有 DevEco / 模拟器，**没有**宣称 `hvigorw assembleHap` 已通过。能复跑的是 `node test/check.mjs`。
 
 ## 3D 无人机背景（CR30 旋转与零件循环拆解）
 
@@ -189,7 +219,7 @@ ArkTS 语法和 ArkUI 组件（Canvas 手势、Preferences、`@kit.NetworkKit`�
 
 ## 已知限制
 
-- 地图是 Canvas 上的 ENU 米制草图，不是 Map Kit，也不能换成经纬度底图。
+- 业务几何仍是局部 ENU 米。经纬度只用于地图显示。Map Kit 是否真的画出底图取决于 AGC 开通和签名；没有这两样时界面应停在 P1 或 P2，而不是灰格主地图。
 - Mock 不跑 `planner.astar`，不绕障碍。
 - 真实接口里请求体的 `algorithm` 不会切换规划器；Mock 同样不切换，只把名字写进 `limitations`。
 - 默认规划没有 `RoutePlan.energy_budget_wh`，也没有备降剖面。详情页按 `unavailable` 原样显示。

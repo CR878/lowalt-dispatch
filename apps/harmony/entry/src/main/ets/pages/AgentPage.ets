@@ -592,7 +592,7 @@ struct AgentPage {
           .fontSize(12)
           .margin({ left: 6 })
         Text(trace.status === 'running' ? '处理中' : String(trace.elapsed_ms) + ' ms')
-          .fontSize(10)
+          .fontSize(11)
           .fontColor('#52655E')
       }
       .width('100%')
@@ -602,14 +602,14 @@ struct AgentPage {
       if (this.expandedTrace === trace.id) {
         Text(trace.source)
           .width('100%')
-          .fontSize(10)
+          .fontSize(11)
           .fontColor('#52655E')
           .margin({ top: 4 })
         Text(JSON.stringify({ arguments: trace.arguments, result: trace.result }, null, 2))
           .width('100%')
           .maxLines(18)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(10)
+          .fontSize(11)
           .fontFamily('monospace')
           .fontColor('#31433D')
           .backgroundColor('#F2F5F3')
@@ -634,7 +634,7 @@ struct AgentPage {
         .fontWeight(FontWeight.Medium)
       Text(doc.path + ' · 第 ' + String(doc.start_line) + '–' + String(doc.end_line) + ' 行 · ' + doc.revision)
         .width('100%')
-        .fontSize(10)
+        .fontSize(11)
         .fontColor('#52655E')
         .margin({ top: 3 })
       Text(doc.text)
@@ -784,7 +784,7 @@ struct AgentPage {
         })
       Text('工单只做记录，不进入 M3，不产生飞控指令。地点搜索由你显式发起，结果仍需人工选择。')
         .width('100%')
-        .fontSize(10)
+        .fontSize(11)
         .fontColor('#7A4E00')
         .margin({ top: 6 })
     }
@@ -919,7 +919,7 @@ struct AgentPage {
               .height(32)
               .fontSize(11)
               .margin({ top: 6 })
-              .backgroundColor('#7C3AED')
+              .backgroundColor('#355C7D')
               .enabled(!this.busy)
               .onClick(() => {
                 this.injectDemoTerrain();
@@ -932,7 +932,7 @@ struct AgentPage {
         Text((message.result.provider === 'maas' ? 'MODEL + TOOLS' : 'LOCAL RULES') + ' · ' +
           message.result.turn_id.slice(0, 8) + ' · 仿真 · 下发关闭')
           .width('100%')
-          .fontSize(9)
+          .fontSize(11)
           .fontColor('#52655E')
           .margin({ top: 7 })
       }
@@ -1125,7 +1125,7 @@ struct AgentPage {
                   })
                 Text('合成 DEM，仅用于验证工具链路；不是实测地形、碰撞判定或净空结论。')
                   .width('100%')
-                  .fontSize(10)
+                  .fontSize(11)
                   .fontColor('#7A4E00')
                   .margin({ top: 5 })
               }
@@ -1151,7 +1151,7 @@ struct AgentPage {
                   .margin({ top: 5 })
                 Button('地图展示预览')
                   .width('100%')
-                  .height(38)
+                  .height(44)
                   .margin({ top: 7 })
                   .backgroundColor('#7C3AED')
                   .onClick(() => {
@@ -1231,7 +1231,7 @@ struct AgentPage {
             Blank()
             Button(this.busy ? '停止' : '发送')
               .width(76)
-              .height(36)
+              .height(44)
               .backgroundColor(this.busy ? '#B54708' : '#0B6E4F')
               .enabled(this.busy || this.input.trim().length > 0)
               .onClick(() => {
@@ -1244,10 +1244,13 @@ struct AgentPage {
           }
           .width('100%')
           .margin({ top: 6 })
-          Text('演示上下文 · dispatch_enabled=false · 密钥只留在服务端')
+          Text('演示 · dispatch_enabled=false · 密钥只留在服务端')
             .width('100%')
-            .fontSize(9)
-            .fontColor('#52655E')
+            .fontSize(11)
+            .fontColor('#355C7D')
+            .backgroundColor('#E6F0F6')
+            .borderRadius(4)
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .margin({ top: 5 })
         }
         .width('100%')

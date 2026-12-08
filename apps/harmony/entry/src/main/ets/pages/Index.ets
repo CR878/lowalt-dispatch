@@ -146,8 +146,8 @@ struct Index {
       .height(32)
       .maxLines(1)
       .fontSize(12)
-      .fontColor(kind === 'dispatch' ? '#7A4E00' : kind === 'background' ? '#0B6E4F' : '#31433D')
-      .backgroundColor(kind === 'dispatch' ? '#FFF4D6' : kind === 'background' ? '#E6F7F0' : '#E6FFFFFF')
+      .fontColor(kind === 'dispatch' ? '#7A4E00' : kind === 'simulation' ? '#7A2E0E' : kind === 'background' ? '#0B6E4F' : '#31433D')
+      .backgroundColor(kind === 'dispatch' ? '#FFF4D6' : kind === 'simulation' ? '#FDE7D9' : kind === 'background' ? '#E6F7F0' : '#E6FFFFFF')
       .borderRadius(16)
       .padding({ left: 12, right: 12 })
       .onClick(() => {
@@ -185,7 +185,7 @@ struct Index {
           .fontColor('#10231E')
         Text(badge)
           .maxLines(1)
-          .fontSize(9)
+          .fontSize(11)
           .fontColor(tone === 'reference' ? '#B42318' : tone === 'unavailable' ? '#7A4E00' :
             tone === 'demo' ? '#355C7D' : '#0B6E4F')
           .backgroundColor(tone === 'reference' ? '#FDECEC' : tone === 'unavailable' ? '#FFF4D6' :
@@ -212,7 +212,7 @@ struct Index {
     .padding({ left: 16, right: 16 })
     .backgroundColor('#E6FFFFFF')
     .border({ width: 1, color: tone === 'reference' ? '#66D64545' : '#66FFFFFF' })
-    .borderRadius(36)
+    .borderRadius(16)
     .onClick(() => {
       this.handleEntry(entryKey);
     })
@@ -332,7 +332,7 @@ struct Index {
 
               this.sectionTitle('规划', '已有 ENU 与后续能力')
               Row({ space: 12 }) {
-                this.capsule('场景地图', '已有 ENU 米制页面', '进入', 'map', 'normal')
+                this.capsule('场景地图', '街道 / 卫星底图 · 仿真叠层', '进入', 'map', 'normal')
                 this.capsule('地理规划', '路线摘要与冲突列表', '不可用', 'geo', 'unavailable')
               }
               .width('100%')
@@ -398,7 +398,7 @@ struct Index {
               .margin({ top: 14 })
             Button('知道了')
               .width('100%')
-              .height(42)
+              .height(44)
               .margin({ top: 20 })
               .backgroundColor('#0B6E4F')
               .onClick(() => {

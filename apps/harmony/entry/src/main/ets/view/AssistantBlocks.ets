@@ -122,7 +122,7 @@ export struct AssistantBlockView {
         }
         Text(this.block.source + (this.block.as_of === null ? '' : ' · ' + this.block.as_of))
           .width('100%')
-          .fontSize(10)
+          .fontSize(11)
           .fontColor('#52655E')
           .margin({ top: 8 })
         if (this.block.note.length > 0) {
