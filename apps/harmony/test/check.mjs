@@ -100,7 +100,7 @@ if (tsc.status !== 0) {
   process.exit(tsc.status ?? 1);
 }
 
-for (const testFile of ['test/mock_parse.test.ts', 'test/assistant_parse.test.ts']) {
+for (const testFile of ['test/mock_parse.test.ts', 'test/assistant_parse.test.ts', 'test/drill_insight.test.ts']) {
   const test = spawnSync(process.execPath, ['--experimental-strip-types', testFile], {
     cwd: harmony,
     stdio: 'inherit',

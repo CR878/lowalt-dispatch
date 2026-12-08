@@ -28,14 +28,21 @@ import type {
   GeoPlace,
   MetricItem,
   PlaceSearchResult,
+  BuildingBasis,
+  InsightRead,
   Presentation,
   PresentationBlock,
   PreviewRoute,
   RiskResult,
   RiskSegment,
+  RouteInsight,
+  RoutePointFocus,
+  RouteTurn,
   TaskStatus,
+  TimeKnot,
   TimelineItem,
-  ToolTrace
+  ToolTrace,
+  WaypointTime
 } from './assistant_types';
 
 interface PreviewRoutePayload {
@@ -391,6 +398,24 @@ function parseTable(obj: JsonObject, block: PresentationBlock): void {
   block.columns = columns;
 }
 
+function hexDigest(value: string): boolean {
+  return value.length === 64 && /^[a-f0-9]{64}$/.test(value);
+}
+
+function parseRouteFocus(raw: JsonValue): RoutePointFocus | null {
+  if (raw === undefined || raw === null) {
+    return null;
+  }
+  const obj = asObject(raw, 'presentation.timeline.focus');
+  const routeId = reqString(obj, 'route_id', 'presentation.timeline.focus');
+  const digest = reqString(obj, 'inspection_digest', 'presentation.timeline.focus');
+  const waypoint = reqNumber(obj, 'waypoint', 'presentation.timeline.focus');
+  if (routeId.length > 160 || !hexDigest(digest) || !Number.isInteger(waypoint) || waypoint < 1 || waypoint > 1000) {
+    throw new ParseError('航点定位焦点不在协议范围内');
+  }
+  return { route_id: routeId, inspection_digest: digest, waypoint: waypoint };
+}
+
 function parseTimeline(obj: JsonObject, block: PresentationBlock): void {
   const rows = objectList(obj['items'], 'presentation.timeline');
   if (rows.length > 30) {
@@ -401,7 +426,8 @@ function parseTimeline(obj: JsonObject, block: PresentationBlock): void {
       time: reqString(rows[i], 'time', 'presentation.timeline'),
       title: reqString(rows[i], 'title', 'presentation.timeline'),
       detail: optionalText(rows[i], 'detail'),
-      level: optionalText(rows[i], 'level')
+      level: optionalText(rows[i], 'level'),
+      focus: parseRouteFocus(rows[i]['focus'])
     };
     block.timeline.push(item);
   }
@@ -409,7 +435,8 @@ function parseTimeline(obj: JsonObject, block: PresentationBlock): void {
 
 function parsePresentation(raw: JsonValue): Presentation | null {
   const root = optionalObject(raw);
-  if (root === null || root['version'] !== 1 || !Array.isArray(root['blocks'])) {
+  // 带航点 focus 的时间线由后端标成 version 2；不认识的块仍跳过。
+  if (root === null || (root['version'] !== 1 && root['version'] !== 2) || !Array.isArray(root['blocks'])) {
     return null;
   }
   const rows = root['blocks'] as JsonValue[];
@@ -448,7 +475,7 @@ function parsePresentation(raw: JsonValue): Presentation | null {
       // 与网页端一致：单个未知富界面块退回文字回答，不影响其他证据。
     }
   }
-  return blocks.length === 0 ? null : { version: 1, blocks: blocks };
+  return blocks.length === 0 ? null : { version: root['version'] === 2 ? 2 : 1, blocks: blocks };
 }
 
 export function parseAssistantResult(raw: JsonValue): AssistantResult {
@@ -602,5 +629,155 @@ export function parsePlaceSearch(raw: JsonValue): PlaceSearchResult {
     crs: 'EPSG:4326',
     unavailable: optionalBool(obj, 'unavailable'),
     note: optionalText(obj, 'note')
+  };
+}
+
+function parseFinitePoint(raw: JsonValue, label: string): number[] {
+  if (!Array.isArray(raw) || raw.length !== 2) {
+    throw new ParseError(label + ' 必须是两个坐标值');
+  }
+  const x = raw[0] as JsonValue;
+  const y = raw[1] as JsonValue;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new ParseError(label + ' 坐标不是有限数字');
+  }
+  return [x, y];
+}
+
+function reqInt(obj: JsonObject, key: string, label: string, min: number, max: number): number {
+  const value = reqNumber(obj, key, label);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new ParseError(label + '.' + key + ' 超出协议范围');
+  }
+  return value;
+}
+
+function parseBuildingBasis(raw: JsonValue): BuildingBasis {
+  const obj = asObject(raw, 'insight.building_basis');
+  const sceneId = nullString(obj, 'scene_id', 'insight.building_basis');
+  const fetchedAt = nullString(obj, 'fetched_at', 'insight.building_basis');
+  return {
+    status: reqString(obj, 'status', 'insight.building_basis'),
+    scene_id: sceneId === null ? '' : sceneId,
+    fetched_at: fetchedAt === null ? '' : fetchedAt,
+    reason: reqString(obj, 'reason', 'insight.building_basis')
+  };
+}
+
+function parseKnots(raw: JsonValue): TimeKnot[] {
+  const rows = objectList(raw, 'insight.time_knots');
+  const knots: TimeKnot[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    knots.push({
+      distance_m: reqNumber(rows[i], 'distance_m', 'insight.time_knots'),
+      elapsed_s: reqNumber(rows[i], 'elapsed_s', 'insight.time_knots')
+    });
+  }
+  return knots;
+}
+
+function parseWaypointTimes(raw: JsonValue): WaypointTime[] {
+  const rows = objectList(raw, 'insight.waypoint_times');
+  const times: WaypointTime[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const label = 'insight.waypoint_times[' + String(i) + ']';
+    times.push({
+      waypoint: reqInt(rows[i], 'waypoint', label, 1, 1000),
+      point: parseFinitePoint(rows[i]['point'], label + '.point'),
+      distance_m: reqNumber(rows[i], 'distance_m', label),
+      elapsed_s: reqNumber(rows[i], 'elapsed_s', label),
+      at: nullString(rows[i], 'at', label)
+    });
+  }
+  return times;
+}
+
+function parseTurns(raw: JsonValue): RouteTurn[] {
+  const rows = objectList(raw, 'insight.turns');
+  const turns: RouteTurn[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const label = 'insight.turns[' + String(i) + ']';
+    turns.push({
+      waypoint: reqInt(rows[i], 'waypoint', label, 1, 1000),
+      angle_deg: reqNumber(rows[i], 'angle_deg', label),
+      direction: reqString(rows[i], 'direction', label),
+      distance_m: reqNumber(rows[i], 'distance_m', label),
+      elapsed_s: reqNumber(rows[i], 'elapsed_s', label),
+      reason: reqString(rows[i], 'reason', label),
+      before_waypoint: reqInt(rows[i], 'before_waypoint', label, 1, 1000),
+      after_waypoint: reqInt(rows[i], 'after_waypoint', label, 1, 1000),
+      building_ids: stringList(rows[i], 'building_ids', label),
+      zone_ids: stringList(rows[i], 'zone_ids', label),
+      path_building_clear: nullBool(rows[i], 'path_building_clear', label)
+    });
+  }
+  return turns;
+}
+
+/** 读取航线时序。短错误体保留 reason；可播放结果必须标成仿真且未下发。建筑面数据不解析。 */
+export function readRouteInsight(raw: JsonValue): InsightRead {
+  const obj = asObject(raw, 'insight');
+  const status = reqString(obj, 'status', 'insight');
+  if (status !== 'ok') {
+    const reason = optionalText(obj, 'reason');
+    return {
+      playable: false,
+      status: status,
+      reason: reason.length === 0 ? '没有可播放的航线时序' : reason,
+      profile: null
+    };
+  }
+  if (reqBool(obj, 'dispatch_enabled', 'insight') !== false || reqBool(obj, 'is_simulated', 'insight') !== true) {
+    throw new ParseError('航线时序的仿真或执行边界不合法');
+  }
+  const frame = reqString(obj, 'frame', 'insight');
+  const digest = reqString(obj, 'inspection_digest', 'insight');
+  if ((frame !== 'ENU' && frame !== 'WGS84') || !hexDigest(digest)) {
+    throw new ParseError('航线时序的坐标系或复核摘要不合法');
+  }
+  const routeId = reqString(obj, 'route_id', 'insight');
+  if (routeId.length > 160) {
+    throw new ParseError('航线时序的 route_id 超出协议范围');
+  }
+  const knots = parseKnots(obj['time_knots']);
+  const waypointTimes = parseWaypointTimes(obj['waypoint_times']);
+  const turns = parseTurns(obj['turns']);
+  const turnCount = reqInt(obj, 'turn_count', 'insight', 0, 1000);
+  if (turnCount !== turns.length) {
+    throw new ParseError('航线时序的转向计数不一致');
+  }
+  const duration = reqNumber(obj, 'duration_s', 'insight');
+  const length = reqNumber(obj, 'length_m', 'insight');
+  if (duration < 0 || length < 0) {
+    throw new ParseError('航线时序的长度或耗时不合法');
+  }
+  const profile: RouteInsight = {
+    status: 'ok',
+    route_id: routeId,
+    intake_id: nullString(obj, 'intake_id', 'insight'),
+    frame: frame,
+    inspection_digest: digest,
+    building_basis: parseBuildingBasis(obj['building_basis']),
+    source: optionalText(obj, 'source'),
+    length_m: length,
+    duration_s: duration,
+    departure_at: nullString(obj, 'departure_at', 'insight'),
+    arrival_at: nullString(obj, 'arrival_at', 'insight'),
+    timing_source: reqString(obj, 'timing_source', 'insight'),
+    speed_mps: nullNumber(obj, 'speed_mps', 'insight'),
+    time_knots: knots,
+    waypoint_times: waypointTimes,
+    turns: turns,
+    turn_count: turnCount,
+    is_simulated: true,
+    dispatch_enabled: false,
+    limitation: reqString(obj, 'limitation', 'insight')
+  };
+  const playable = duration > 0 && knots.length >= 2 && waypointTimes.length >= 2;
+  return {
+    playable: playable,
+    status: 'ok',
+    reason: playable ? '' : '没有可播放的航线时序',
+    profile: profile
   };
 }

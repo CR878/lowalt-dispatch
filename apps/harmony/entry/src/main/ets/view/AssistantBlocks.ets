@@ -1,10 +1,13 @@
-import type { MetricItem, PresentationBlock, PreviewRoute, TimelineItem } from '../model/assistant_types';
+import type { MetricItem, PresentationBlock, PreviewRoute, RoutePointFocus, TimelineItem } from '../model/assistant_types';
+import { FOCUS_DISABLED_HINT } from '../model/drill_preview';
 import { AssistantChart } from './AssistantChart';
 
 @Component
 export struct AssistantBlockView {
   @Prop block: PresentationBlock | null = null;
   onRoute: (route: PreviewRoute) => void = (_route: PreviewRoute) => {};
+  canFocus: (target: RoutePointFocus) => boolean = (_target: RoutePointFocus) => false;
+  onRoutePointFocus: (target: RoutePointFocus) => void = (_target: RoutePointFocus) => {};
 
   build() {
     if (this.block !== null) {
@@ -73,6 +76,26 @@ export struct AssistantBlockView {
                 .fontSize(11)
                 .fontColor('#52655E')
                 .margin({ top: 2 })
+              if (item.focus !== null) {
+                Button('定位航点 ' + String(item.focus.waypoint))
+                  .height(30)
+                  .fontSize(11)
+                  .margin({ top: 4 })
+                  .backgroundColor('#355C7D')
+                  .enabled(this.canFocus(item.focus))
+                  .onClick(() => {
+                    if (item.focus !== null && this.canFocus(item.focus)) {
+                      this.onRoutePointFocus(item.focus);
+                    }
+                  })
+                if (!this.canFocus(item.focus)) {
+                  Text(FOCUS_DISABLED_HINT)
+                    .width('100%')
+                    .fontSize(11)
+                    .fontColor('#7A4E00')
+                    .margin({ top: 2 })
+                }
+              }
             }
             .width('100%')
             .padding({ left: 8 })

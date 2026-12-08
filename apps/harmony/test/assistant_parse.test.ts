@@ -7,6 +7,7 @@ import {
   parseAssistantResult,
   parseCapabilities,
   parsePlaceSearch,
+  readRouteInsight,
 } from './.generated/model/assistant_parse.ts';
 import type { AssistantPacket, AssistantResult } from './.generated/model/assistant_types.ts';
 import { collectBounds, polygonContains, routeDistance, zoneAt } from './.generated/model/map_math.ts';
@@ -154,6 +155,100 @@ function main(): void {
     source: 'cache', crs: 'EPSG:4326',
   } as ESObject);
   assert(places.places[0].point[0] === 121.4737, 'WGS84 place search');
+
+  const digest = 'a'.repeat(64);
+  const focused = parseAssistantResult({
+    ...result,
+    presentation: {
+      version: 2,
+      blocks: [
+        {
+          type: 'metrics', title: '飞行状态', source: '演示遥测', as_of: null, note: '不是实测',
+          items: [{ label: '电量', value: 83.4, unit: '%' }],
+        },
+        {
+          type: 'table', title: '拐点', source: '演示', as_of: null, note: '',
+          columns: ['航点', '依据'], rows: [[2, '绕行']],
+        },
+        {
+          type: 'route', title: '预览', source: '演示', as_of: null, note: '仅几何',
+          route_id: 'preview-v1', draft_digest: 'draft-v1', length_m: 10,
+          waypoints: [[150, 150], [600, 700]],
+        },
+        {
+          type: 'timeline', title: '预计航点时刻', source: '演示', as_of: null, note: '规划演练',
+          items: [{
+            time: '起飞后 10s', title: '航点 2', detail: '转向', level: 'info',
+            focus: { route_id: 'v1', inspection_digest: digest, waypoint: 2 },
+          }, {
+            time: '起飞后 0s', title: '航点 1', detail: '起点', level: 'info',
+          }],
+        },
+        { type: 'env_matrix', title: '环境', source: '演示', as_of: null, note: '', verdict: 'unknown' },
+      ],
+    },
+  } as unknown as ESObject);
+  assert(focused.presentation?.version === 2, 'version 2 presentation kept');
+  assert(focused.presentation?.blocks.length === 4, 'unknown version 2 block skipped');
+  assert(focused.presentation?.blocks[0].metrics[0].value === 83.4, 'metrics still parsed beside focus');
+  assert(focused.presentation?.blocks[1].rows[0][0] === 2, 'table still parsed');
+  assert(focused.presentation?.blocks[2].route?.waypoints.length === 2, 'route still parsed');
+  const timeline = focused.presentation?.blocks[3].timeline ?? [];
+  assert(timeline[0].focus?.waypoint === 2 && timeline[0].focus?.inspection_digest === digest, 'focus parsed');
+  assert(timeline[0].focus?.route_id === 'v1', 'focus route id');
+  assert(timeline[1].focus === null, 'timeline without focus stays empty');
+
+  const dropped = parseAssistantResult({
+    ...result,
+    presentation: {
+      version: 2,
+      blocks: [
+        {
+          type: 'metrics', title: '飞行状态', source: '演示遥测', as_of: null, note: '不是实测',
+          items: [{ label: '电量', value: 83.4, unit: '%' }],
+        },
+        {
+          type: 'timeline', title: '预计航点时刻', source: '演示', as_of: null, note: '',
+          items: [{
+            time: '起飞后 10s', title: '航点 2', detail: '', level: 'info',
+            focus: { route_id: 'v1', inspection_digest: 'not-a-digest', waypoint: 2 },
+          }],
+        },
+      ],
+    },
+  } as unknown as ESObject);
+  assert(dropped.presentation?.blocks.length === 1 && dropped.presentation?.blocks[0].type === 'metrics',
+    'invalid focus drops only that block');
+
+  const versionOnly = parseAssistantResult({
+    ...result,
+    presentation: { version: 3, blocks: [] },
+  } as unknown as ESObject);
+  assert(versionOnly.presentation === null, 'unknown presentation version is ignored');
+
+  const mismatch = readRouteInsight({
+    status: 'route_mismatch',
+    reason: '当前地图与工单路线版本不同，未借用旧路线的时间与拐点。',
+  } as ESObject);
+  assert(!mismatch.playable && mismatch.profile === null && mismatch.reason.indexOf('工单路线') >= 0,
+    'insight mismatch is not playable');
+  let insightBoundary = false;
+  try {
+    readRouteInsight({
+      status: 'ok', dispatch_enabled: true, is_simulated: true, frame: 'ENU', route_id: 'v1',
+      inspection_digest: digest, timing_source: '演练', limitation: '规划演练',
+      building_basis: { status: 'unavailable', reason: '未核实' },
+      length_m: 10, duration_s: 1, time_knots: [{ distance_m: 0, elapsed_s: 0 }, { distance_m: 10, elapsed_s: 1 }],
+      waypoint_times: [
+        { waypoint: 1, point: [0, 0], distance_m: 0, elapsed_s: 0, at: null },
+        { waypoint: 2, point: [10, 0], distance_m: 10, elapsed_s: 1, at: null },
+      ],
+      turns: [], turn_count: 0,
+    } as ESObject);
+  } catch (_err) {
+    insightBoundary = true;
+  }
+  assert(insightBoundary, 'insight dispatch=true is rejected');
 
   const root = dirname(fileURLToPath(import.meta.url));
   const sceneText = readFileSync(join(root, '../entry/src/main/resources/rawfile/mock/scene_v0.json'), 'utf8');
