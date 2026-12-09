@@ -530,10 +530,15 @@ export struct EnuSketchCanvas {
 
   private capsuleAtPx(text: string, x: number, y: number, color: string): void {
     const ctx = this.context;
-    ctx.font = '11px sans-serif';
-    const width = Math.max(22, text.length * 11);
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    ctx.fillRect(x, y - 12, width + 8, 16);
+    ctx.font = 'bold 13px sans-serif';
+    // 不用白底矩形，也不用 strokeText（模拟器会画出白块）。
+    // 用八个方向的浅色错位文字做描边，街道和卫星底图上都能读出编号。
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    const ox: number[] = [-1, 0, 1, -1, 1, -1, 0, 1];
+    const oy: number[] = [-1, -1, -1, 0, 0, 1, 1, 1];
+    for (let i = 0; i < ox.length; i++) {
+      ctx.fillText(text, x + 4 + ox[i], y + oy[i]);
+    }
     ctx.fillStyle = color;
     ctx.fillText(text, x + 4, y);
   }

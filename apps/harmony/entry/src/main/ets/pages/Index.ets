@@ -21,6 +21,7 @@ struct Index {
   @State infoTitle: string = '';
   @State infoText: string = '';
   private healthTimer: number = -1;
+  private scroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
     this.reloadStatus();
@@ -34,6 +35,10 @@ struct Index {
       clearInterval(this.healthTimer);
       this.healthTimer = -1;
     }
+  }
+
+  onPageShow(): void {
+    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
 
   private reloadStatus(): void {
@@ -308,7 +313,7 @@ struct Index {
         .padding({ left: 16, right: 16, top: 22, bottom: 14 })
 
         Refresh({ refreshing: $$this.refreshing }) {
-          Scroll() {
+          Scroll(this.scroller) {
             Column() {
               this.sectionTitle('功能', '任务与本机状态')
               Row({ space: 12 }) {
