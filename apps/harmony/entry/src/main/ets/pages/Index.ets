@@ -81,10 +81,6 @@ struct Index {
       router.pushUrl({ url: 'pages/SettingsPage' });
       return;
     }
-    if (entryKey === 'agent') {
-      router.pushUrl({ url: 'pages/AgentPage' });
-      return;
-    }
     if (entryKey === 'shenzhen') {
       router.pushUrl({ url: 'pages/ShenzhenPage' });
     }
@@ -237,24 +233,17 @@ struct Index {
               }
               .width('100%')
               Row({ space: 12 }) {
-                this.capsule('调度助手', '对话安排', '进入', 'agent', 'normal')
                 this.capsule('告警', String(this.alertCount) + ' 条', '查看', 'alerts', 'normal')
-              }
-              .width('100%')
-              .margin({ top: 12 })
-              Row({ space: 12 }) {
                 this.capsule('设置', '连接与背景', '进入', 'settings', 'normal')
-                this.capsule('地图', '街道与卫星', '进入', 'map', 'normal')
               }
               .width('100%')
               .margin({ top: 12 })
-
-              this.sectionTitle('场景')
               Row({ space: 12 }) {
+                this.capsule('地图', '街道与卫星', '进入', 'map', 'normal')
                 this.capsule('深圳湾三维', '湾区场景', '进入', 'shenzhen', 'normal')
               }
               .width('100%')
-              .margin({ bottom: 24 })
+              .margin({ top: 12, bottom: 24 })
             }
             .width('100%')
             .padding({ left: 16, right: 16, bottom: 16 })

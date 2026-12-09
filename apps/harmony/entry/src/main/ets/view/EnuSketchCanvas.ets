@@ -48,6 +48,7 @@ export struct EnuSketchCanvas {
   private streetBitmap: image.PixelMap | null = null;
   private satelliteBitmap: image.PixelMap | null = null;
   private basemapLoading: boolean = false;
+  private navigating: boolean = false;
 
   aboutToAppear(): void {
     this.loadBasemaps();
@@ -149,6 +150,7 @@ export struct EnuSketchCanvas {
               }),
             PanGesture({ fingers: 1 })
               .onActionStart(() => {
+                this.navigating = true;
                 this.panCamX = this.camX;
                 this.panCamY = this.camY;
               })
@@ -162,6 +164,7 @@ export struct EnuSketchCanvas {
               }),
             PinchGesture({ fingers: 2 })
               .onActionStart(() => {
+                this.navigating = true;
                 this.pinchBase = this.mapScale;
               })
               .onActionUpdate((event: GestureEvent) => {
@@ -187,6 +190,7 @@ export struct EnuSketchCanvas {
     if (this.viewW <= 1 || this.viewH <= 1) {
       return;
     }
+    this.navigating = false;
     const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
     this.fitBounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
     if (this.showBasemap) {
@@ -252,6 +256,9 @@ export struct EnuSketchCanvas {
   private redraw(): void {
     if (!this.ready) {
       return;
+    }
+    if (this.showBasemap && !this.navigating && this.viewW > 1 && this.viewH > 1) {
+      this.fitBasemapCover();
     }
     if (this.showBasemap) {
       this.placeImage();

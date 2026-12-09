@@ -29,14 +29,6 @@ struct AlertsPage {
         TopBar({ title: '告警', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 10 }) {
-            ListItem() {
-              Text('这些告警由手机端根据规划结果和请求失败汇总。后端没有告警接口。')
-                .fontSize(13)
-                .fontColor('#5C4033')
-                .padding(12)
-                .backgroundColor('#E6FFF8F2')
-                .borderRadius(12)
-            }
             if (this.alerts.length === 0) {
               ListItem() {
                 Text('还没有告警。')
@@ -52,7 +44,7 @@ struct AlertsPage {
                     .fontSize(16)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(alert.kind === 'plan_not_found' || alert.kind === 'snapshot_stale' ? '#B54708' : '#B42318')
-                  Text(alert.at)
+                  Text(showWhen(alert.at))
                     .fontSize(12)
                     .fontColor('#6B7873')
                     .margin({ top: 4 })
@@ -89,4 +81,18 @@ struct AlertsPage {
     .width('100%')
     .height('100%')
   }
+}
+
+function showWhen(value: string): string {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) {
+    return '';
+  }
+  const date = new Date(parsed);
+  return String(date.getMonth() + 1) + '月' + String(date.getDate()) + '日 ' +
+    twoDigits(date.getHours()) + ':' + twoDigits(date.getMinutes());
+}
+
+function twoDigits(value: number): string {
+  return value < 10 ? '0' + String(value) : String(value);
 }

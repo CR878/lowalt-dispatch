@@ -242,8 +242,8 @@ struct EnuSketchPage {
     MapFrameStore.selectedZoneId = zone.id;
     MapFrameStore.selectedSiteId = '';
     const active = this.isActive(zone.id);
-    let text = zone.id + ' · ' + (active ? '当前快照已生效' : '当前快照未点名生效') + '\n高度：' +
-      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' m\n禁飞区';
+    let text = zone.id + '\n' + (active ? '当前生效' : '当前没有生效') + '\n高度 ' +
+      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' 米\n禁飞区';
     const event = this.findZoneEvent(zone.id);
     if (event !== null) {
       text += '\n生效：' + event.effective_from + '\n失效：' + showText(event.effective_until) +

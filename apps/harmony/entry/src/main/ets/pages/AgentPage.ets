@@ -1074,37 +1074,24 @@ struct AgentPage {
                 .width('100%')
                 .fontSize(22)
                 .fontWeight(FontWeight.Medium)
-                .fontColor('#10231E')
+                .fontColor('#F4FBF8')
                 .margin({ top: 14 })
-              Text('创建配送任务、查询状态、检索项目文档、预览真实 A* 几何路线、分析变化影响。')
+              Text('创建配送任务、查询状态、检索项目文档、预览路线、分析变化影响。')
                 .width('100%')
-                .fontSize(13)
-                .lineHeight(20)
-                .fontColor('#3D4A45')
+                .fontSize(14)
+                .lineHeight(22)
+                .fontColor('#E7F6F1')
                 .margin({ top: 8 })
-              if (this.capabilities !== null) {
+              if (this.capabilities !== null && this.connection === 'online') {
                 Text('已接入：\n' + this.capabilities.available.join('\n'))
                   .width('100%')
-                  .fontSize(12)
-                  .lineHeight(18)
+                  .fontSize(14)
+                  .lineHeight(20)
+                  .fontColor('#10231E')
                   .padding(10)
                   .margin({ top: 10 })
-                  .backgroundColor('#E6F7F0')
+                  .backgroundColor('#F4FBF8')
                   .borderRadius(8)
-              }
-              if (this.connection === 'online') {
-                Text('可试：从医疗物资中转站到北区应急中心，配送 1 公斤药品。')
-                  .width('100%')
-                  .fontSize(12)
-                  .lineHeight(18)
-                  .fontColor('#52655E')
-                  .margin({ top: 10 })
-              } else if (this.connection === 'offline') {
-                Text('助手没连上，这里先不对话。')
-                  .width('100%')
-                  .fontSize(12)
-                  .fontColor('#52655E')
-                  .margin({ top: 10 })
               }
             }
             ForEach(this.messages, (message: ChatMessage) => {

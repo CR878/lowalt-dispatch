@@ -404,8 +404,8 @@ struct MapPage {
     this.selectedZoneId = zone.id;
     this.selectedSiteId = '';
     const active = this.isActive(zone.id);
-    let text = zone.id + ' · ' + (active ? '当前快照已生效' : '当前快照未点名生效') + '\n高度：' +
-      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' m\n禁飞区';
+    let text = zone.id + '\n' + (active ? '当前生效' : '当前没有生效') + '\n高度 ' +
+      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' 米\n禁飞区';
     const event = this.findZoneEvent(zone.id);
     if (event !== null) {
       text += '\n生效：' + event.effective_from + '\n失效：' + showText(event.effective_until) +
@@ -695,14 +695,8 @@ struct MapPage {
       return '';
     }
     const sample = sampleDrill(profile, this.drillSeconds);
-    let place = '不在图内';
-    let geo = '显示坐标';
-    if (profile.frame === 'ENU' && sample.point !== null) {
-      place = 'E ' + oneDecimal(sample.point[0]) + ' / N ' + oneDecimal(sample.point[1]) + ' m';
-      geo = '显示坐标 ' + formatLngLat(enuToLngLat(sample.point));
-    }
-    return geo + '  ·  ' + place + '\n' + rehearsalClock(sample.at) + '  +' + elapsedLabel(this.drillSeconds) +
-      '  ·  航段 ' + String(sample.index + 1) + '  ·  ' + oneDecimal(sample.fraction * 100) + '%';
+    return '第 ' + String(sample.index + 1) + ' 段 · ' + oneDecimal(sample.fraction * 100) + '% · 已过 ' +
+      elapsedLabel(this.drillSeconds);
   }
 
   @Builder
@@ -901,11 +895,9 @@ struct MapPage {
       }
     }
     .width('100%')
-    .padding(12)
-    .margin({ left: 12, right: 12, bottom: 12 })
-    .backgroundColor(surfaceCard)
-    .borderRadius(radiusPanel)
-    .backgroundBlurStyle(BlurStyle.Thin)
+    .padding({ left: 16, right: 16, top: 10, bottom: 16 })
+    .backgroundColor('#F7FBFA')
+    .borderRadius({ topLeft: radiusPanel, topRight: radiusPanel })
     .alignItems(HorizontalAlign.Start)
     .constraintSize({ maxHeight: this.drillDetailOpen ? '48%' : 250 })
   }
@@ -965,7 +957,8 @@ struct MapPage {
   }
 
   build() {
-    Stack() {
+    Column() {
+      Stack() {
       EnuSketchCanvas({
         showBasemap: true,
         interactive: this.shownTier === 'p2',
@@ -1146,61 +1139,65 @@ struct MapPage {
         .width('100%')
         .alignItems(HorizontalAlign.Start)
         .hitTestBehavior(HitTestMode.Transparent)
-
-        if (this.pickTarget.length === 0) {
-          if (this.drillProfile !== null || this.drillMessage.length > 0) {
-            this.drillPanel()
-          }
-        } else {
-          Column() {
-            if (!OFFLINE_IMAGE_REGISTERED && this.shownTier === 'p2') {
-              Text('当前为离线底图，请到示意页选点')
-                .width('100%')
-                .fontSize(typeBodySm)
-                .fontColor('#7A4E00')
-                .margin({ bottom: 6 })
-              Button('到示意页选点')
-                .width('100%')
-                .height(touchMin)
-                .backgroundColor(actionSecondary)
-                .onClick(() => {
-                  this.openEnu();
-                })
-            } else {
-              Text(this.pickLine())
-                .width('100%')
-                .fontSize(typeBodySm)
-                .fontColor(inkPrimary)
-              Text(this.pickSubLine())
-                .width('100%')
-                .fontSize(typeCaption)
-                .fontColor(inkSecondary)
-                .margin({ top: 2 })
-              Button('确认选点并返回')
-                .width('100%')
-                .height(touchMin)
-                .margin({ top: 8 })
-                .backgroundColor(brandPrimary)
-                .enabled(this.hasPick)
-                .onClick(() => {
-                  MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
-                  router.back();
-                })
-            }
-          }
-          .width('100%')
-          .padding(12)
-          .margin({ left: 12, right: 12, bottom: 12 })
-          .backgroundColor(surfaceCard)
-          .borderRadius(radiusPanel)
-        }
       }
       .width('100%')
       .height('100%')
+      .backgroundColor('#00000000')
       .hitTestBehavior(HitTestMode.Transparent)
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .clip(true)
+
+    if (this.pickTarget.length === 0) {
+      if (this.drillProfile !== null || this.drillMessage.length > 0) {
+        this.drillPanel()
+      }
+    } else {
+      Column() {
+        if (!OFFLINE_IMAGE_REGISTERED && this.shownTier === 'p2') {
+          Text('当前为离线底图，请到示意页选点')
+            .width('100%')
+            .fontSize(typeBodySm)
+            .fontColor('#7A4E00')
+            .margin({ bottom: 6 })
+          Button('到示意页选点')
+            .width('100%')
+            .height(touchMin)
+            .backgroundColor(actionSecondary)
+            .onClick(() => {
+              this.openEnu();
+            })
+        } else {
+          Text(this.pickLine())
+            .width('100%')
+            .fontSize(typeBodySm)
+            .fontColor(inkPrimary)
+          Text(this.pickSubLine())
+            .width('100%')
+            .fontSize(typeCaption)
+            .fontColor(inkSecondary)
+            .margin({ top: 2 })
+          Button('确认选点并返回')
+            .width('100%')
+            .height(touchMin)
+            .margin({ top: 8 })
+            .backgroundColor(brandPrimary)
+            .enabled(this.hasPick)
+            .onClick(() => {
+              MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
+              router.back();
+            })
+        }
+      }
+      .width('100%')
+      .padding(12)
+      .backgroundColor(surfaceCard)
+    }
     }
     .width('100%')
     .height('100%')
+    .backgroundColor('#E7EEF2')
   }
 
   private creditLine(): string {
