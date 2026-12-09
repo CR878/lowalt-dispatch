@@ -21,6 +21,7 @@ struct Index {
   @State infoTitle: string = '';
   @State infoText: string = '';
   private healthTimer: number = -1;
+  private scroller: Scroller = new Scroller();
 
   aboutToAppear(): void {
     this.reloadStatus();
@@ -34,6 +35,10 @@ struct Index {
       clearInterval(this.healthTimer);
       this.healthTimer = -1;
     }
+  }
+
+  onPageShow(): void {
+    this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
   }
 
   private reloadStatus(): void {
@@ -135,8 +140,7 @@ struct Index {
       return;
     }
     if (entryKey === 'shenzhen') {
-      this.showInfo('深圳湾三维 · 演示',
-        '第 4 期再在鸿蒙重做带标注的深圳湾三维。程序生成的艺术场景，不是测绘官方地图，不是实飞。本期仅有此说明，未新增页面；后续若使用 ArkWeb，将复用离线 Three/Draco，不依赖外网 CDN。');
+      router.pushUrl({ url: 'pages/ShenzhenPage' });
     }
   }
 
@@ -146,8 +150,8 @@ struct Index {
       .height(32)
       .maxLines(1)
       .fontSize(12)
-      .fontColor(kind === 'dispatch' ? '#7A4E00' : kind === 'background' ? '#0B6E4F' : '#31433D')
-      .backgroundColor(kind === 'dispatch' ? '#FFF4D6' : kind === 'background' ? '#E6F7F0' : '#E6FFFFFF')
+      .fontColor(kind === 'dispatch' ? '#7A4E00' : kind === 'simulation' ? '#7A2E0E' : kind === 'background' ? '#0B6E4F' : '#31433D')
+      .backgroundColor(kind === 'dispatch' ? '#FFF4D6' : kind === 'simulation' ? '#FDE7D9' : kind === 'background' ? '#E6F7F0' : '#E6FFFFFF')
       .borderRadius(16)
       .padding({ left: 12, right: 12 })
       .onClick(() => {
@@ -185,7 +189,7 @@ struct Index {
           .fontColor('#10231E')
         Text(badge)
           .maxLines(1)
-          .fontSize(9)
+          .fontSize(11)
           .fontColor(tone === 'reference' ? '#B42318' : tone === 'unavailable' ? '#7A4E00' :
             tone === 'demo' ? '#355C7D' : '#0B6E4F')
           .backgroundColor(tone === 'reference' ? '#FDECEC' : tone === 'unavailable' ? '#FFF4D6' :
@@ -212,7 +216,7 @@ struct Index {
     .padding({ left: 16, right: 16 })
     .backgroundColor('#E6FFFFFF')
     .border({ width: 1, color: tone === 'reference' ? '#66D64545' : '#66FFFFFF' })
-    .borderRadius(36)
+    .borderRadius(16)
     .onClick(() => {
       this.handleEntry(entryKey);
     })
@@ -309,7 +313,7 @@ struct Index {
         .padding({ left: 16, right: 16, top: 22, bottom: 14 })
 
         Refresh({ refreshing: $$this.refreshing }) {
-          Scroll() {
+          Scroll(this.scroller) {
             Column() {
               this.sectionTitle('功能', '任务与本机状态')
               Row({ space: 12 }) {
@@ -332,7 +336,7 @@ struct Index {
 
               this.sectionTitle('规划', '已有 ENU 与后续能力')
               Row({ space: 12 }) {
-                this.capsule('场景地图', '已有 ENU 米制页面', '进入', 'map', 'normal')
+                this.capsule('场景地图', '街道 / 卫星底图 · 仿真叠层', '进入', 'map', 'normal')
                 this.capsule('地理规划', '路线摘要与冲突列表', '不可用', 'geo', 'unavailable')
               }
               .width('100%')
@@ -398,7 +402,7 @@ struct Index {
               .margin({ top: 14 })
             Button('知道了')
               .width('100%')
-              .height(42)
+              .height(44)
               .margin({ top: 20 })
               .backgroundColor('#0B6E4F')
               .onClick(() => {

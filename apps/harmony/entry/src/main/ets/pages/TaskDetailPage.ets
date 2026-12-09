@@ -127,6 +127,7 @@ struct TaskDetailPage {
             this.marginViewCard()
             Button(this.busy ? '规划中…' : '重新规划')
               .width('100%')
+              .height(44)
               .margin({ top: 12 })
               .backgroundColor('#0B6E4F')
               .enabled(!this.busy)
@@ -135,8 +136,9 @@ struct TaskDetailPage {
               })
             Button('在地图看')
               .width('100%')
+              .height(44)
               .margin({ top: 8 })
-              .backgroundColor('#355C7D')
+              .backgroundColor('#2F4A5C')
               .onClick(() => {
                 router.pushUrl({
                   url: 'pages/MapPage',
@@ -202,9 +204,9 @@ struct TaskDetailPage {
     }
     .width('100%')
     .padding(14)
-    .backgroundColor('#D9FFFFFF')
+    .backgroundColor('#F5FFFFFF')
     .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(12)
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -250,9 +252,9 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#D9FFFFFF')
+    .backgroundColor('#F5FFFFFF')
     .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(12)
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -297,9 +299,9 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#D9FFFFFF')
+    .backgroundColor('#F5FFFFFF')
     .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(12)
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -342,9 +344,9 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#D9FFFFFF')
+    .backgroundColor('#F5FFFFFF')
     .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(12)
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 }
