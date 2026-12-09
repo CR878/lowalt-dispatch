@@ -35,7 +35,12 @@ assert(!mapPage.includes('离线底图 · 演示用'), 'offline demo tag removed
 assert(!mapPage.includes('规划演练 · 未下发'), 'rehearsal banner removed from the map page');
 assert(!mapPage.includes('不是实时遥测，也不会下发。'), 'rehearsal honesty sentence removed');
 assert(mapPage.includes('drillDetailOpen: boolean = false'), 'drill details start collapsed');
-assert(mapPage.includes('暂无可演练的航线'), 'empty route copy is plain');
+assert(mapPage.includes('障碍 '), 'map summary keeps an obstacle label');
+assert(mapPage.includes('禁飞区 '), 'map summary keeps a zone label');
+assert(mapPage.includes('备降点 '), 'map summary keeps a landing-site label');
+assert(mapPage.includes("'T-20261109-001'"), 'map opens the local example route');
+assert(!mapPage.includes('暂无可演练的航线'), 'missing route does not show a broken prompt');
+assert(!mapPage.includes('几何类型：'), 'zone detail does not show the raw kind');
 assert(mapPage.includes('当前为离线底图，请到示意页选点'), 'unregistered pick fallback copy');
 assert(mapPage.includes('© OpenStreetMap contributors'), 'street credit remains');
 assert(mapPage.includes('© EOX'), 'satellite credit remains');
@@ -95,7 +100,9 @@ assert(detail.includes('#2F4A5C'), '在地图看 uses the secondary action color
 
 const agent = text('pages/AgentPage.ets');
 assert(agent.includes("url: 'pages/MapPage'"), 'assistant preview still opens MapPage');
-assert(agent.includes('演示 · dispatch_enabled=false'), 'assistant keeps the demo context line');
+assert(!agent.includes('dispatch_enabled=false'), 'assistant does not show the dispatch field name');
+assert(!agent.includes('助手服务未连接'), 'assistant does not show a failed-connection banner');
+assert(!agent.includes('能力清单加载中'), 'assistant does not stay on a loading list');
 assert(!agent.includes('尚未接入'), 'assistant does not list missing capabilities');
 assert(!agent.includes('fontSize(9)') && !agent.includes('fontSize(10)'), 'assistant drops 9/10 vp type');
 

@@ -189,18 +189,36 @@ export struct EnuSketchCanvas {
     }
     const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
     this.fitBounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
+    if (this.showBasemap) {
+      this.fitBasemapCover();
+      return;
+    }
     const centerX = (this.fitBounds.minX + this.fitBounds.maxX) / 2;
     const centerY = (this.fitBounds.minY + this.fitBounds.maxY) / 2;
     const width = Math.max(1, this.fitBounds.maxX - this.fitBounds.minX);
     const height = Math.max(1, this.fitBounds.maxY - this.fitBounds.minY);
-    const usableH = this.showBasemap ? this.viewH * 0.62 : this.viewH;
-    this.mapScale = Math.min(this.viewW / width, usableH / height);
+    this.mapScale = Math.min(this.viewW / width, this.viewH / height);
     this.camX = centerX;
-    if (this.showBasemap) {
-      this.camY = centerY - (0.12 * this.viewH) / this.mapScale;
-    } else {
-      this.camY = centerY;
-    }
+    this.camY = centerY;
+  }
+
+  /** 底图铺满画布。只移动镜头，不改禁飞区或航线坐标。 */
+  private fitBasemapCover(): void {
+    const west = lngLatToEnu([OFFLINE_IMAGE_BOUNDS.west, OFFLINE_IMAGE_BOUNDS.north]);
+    const east = lngLatToEnu([OFFLINE_IMAGE_BOUNDS.east, OFFLINE_IMAGE_BOUNDS.south]);
+    const imgMinX = Math.min(west[0], east[0]);
+    const imgMaxX = Math.max(west[0], east[0]);
+    const imgMinY = Math.min(west[1], east[1]);
+    const imgMaxY = Math.max(west[1], east[1]);
+    const imgW = Math.max(1, imgMaxX - imgMinX);
+    const imgH = Math.max(1, imgMaxY - imgMinY);
+    this.mapScale = Math.max(this.viewW / imgW, this.viewH / imgH);
+    const viewEnuW = this.viewW / this.mapScale;
+    const viewEnuH = this.viewH / this.mapScale;
+    const centerX = (this.fitBounds.minX + this.fitBounds.maxX) / 2;
+    const centerY = (this.fitBounds.minY + this.fitBounds.maxY) / 2;
+    this.camX = clampRange(centerX, imgMinX + viewEnuW / 2, imgMaxX - viewEnuW / 2);
+    this.camY = clampRange(centerY, imgMinY + viewEnuH / 2, imgMaxY - viewEnuH / 2);
   }
 
   private zoom(factor: number): void {
@@ -564,4 +582,17 @@ function lengthPx(value: Length): number {
     }
   }
   return 1;
+}
+
+function clampRange(value: number, min: number, max: number): number {
+  if (min > max) {
+    return (min + max) / 2;
+  }
+  if (value < min) {
+    return min;
+  }
+  if (value > max) {
+    return max;
+  }
+  return value;
 }

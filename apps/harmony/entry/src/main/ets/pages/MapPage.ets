@@ -334,20 +334,19 @@ struct MapPage {
     const source = Repository.get();
     source.getScene('v0').then((scene: SceneDocument) => {
       this.sceneDoc = scene;
-      this.summary = String(scene.counts.obstacles) + ' · ' +
-        String(scene.counts.restriction_zones) + ' · ' + String(scene.counts.landing_sites);
+      this.summary = '障碍 ' + String(scene.counts.obstacles) + ' · 禁飞区 ' +
+        String(scene.counts.restriction_zones) + ' · 备降点 ' + String(scene.counts.landing_sites);
       this.publish('fit');
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('地图场景', err);
     });
-    if (this.taskId.length === 0) {
-      if (this.previewDoc !== null) {
-        this.summary = '预览 · ' + String(this.previewDoc.waypoint_count) + ' 个航点';
-        this.loadInsight();
-      } else if (DrillSession.current().profile === null) {
-        this.loadInsight();
-      }
+    if (this.taskId.length === 0 && this.previewDoc !== null) {
+      this.summary = '预览 · ' + String(this.previewDoc.waypoint_count) + ' 个航点';
+      this.loadInsight();
       return;
+    }
+    if (this.taskId.length === 0) {
+      this.taskId = 'T-20261109-001';
     }
     source.getTask(this.taskId).then((task: Task) => {
       this.taskDoc = task;
@@ -406,7 +405,7 @@ struct MapPage {
     this.selectedSiteId = '';
     const active = this.isActive(zone.id);
     let text = zone.id + ' · ' + (active ? '当前快照已生效' : '当前快照未点名生效') + '\n高度：' +
-      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' m\n几何类型：' + zone.kind;
+      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' m\n禁飞区';
     const event = this.findZoneEvent(zone.id);
     if (event !== null) {
       text += '\n生效：' + event.effective_from + '\n失效：' + showText(event.effective_until) +
@@ -497,7 +496,7 @@ struct MapPage {
     const token = this.insightToken + 1;
     this.insightToken = token;
     if (request === null) {
-      this.failInsight(token, routeId, taskId, '暂无可演练的航线');
+      this.failInsight(token, routeId, taskId, '');
       return;
     }
     const body = request;
@@ -1149,7 +1148,9 @@ struct MapPage {
         .hitTestBehavior(HitTestMode.Transparent)
 
         if (this.pickTarget.length === 0) {
-          this.drillPanel()
+          if (this.drillProfile !== null || this.drillMessage.length > 0) {
+            this.drillPanel()
+          }
         } else {
           Column() {
             if (!OFFLINE_IMAGE_REGISTERED && this.shownTier === 'p2') {

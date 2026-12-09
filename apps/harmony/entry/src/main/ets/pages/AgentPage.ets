@@ -164,9 +164,8 @@ struct AgentPage {
     this.client.health().then((health: AssistantHealth) => {
       this.health = health;
       this.connection = 'online';
-    }).catch((err: Object) => {
+    }).catch((_err: Object) => {
       this.connection = 'offline';
-      this.errorText = AlertStore.recordFromError('助手连接', err);
     });
     this.client.capabilities().then((value: Capabilities) => {
       this.capabilities = value;
@@ -208,7 +207,8 @@ struct AgentPage {
 
   private send(value: string, confirmation: IntakeConfirmation | null = null, requestId: string = ''): void {
     const question = value.trim();
-    if (this.client === null || this.busy || question.length === 0 || question.length > 3000) {
+    if (this.client === null || this.busy || this.connection !== 'online' || question.length === 0 ||
+      question.length > 3000) {
       return;
     }
     const actualRequestId = requestId.length === 0 ? newUuid() : requestId;
@@ -538,7 +538,7 @@ struct AgentPage {
     this.terrain = this.terrainModel.inject();
     AlertStore.add('demo_terrain', '已注入演示地形变化', 'REV ' + String(this.terrain.revision) + ' · ' +
       String(this.terrain.count) + ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m。非实测。', '调度助手');
-    this.errorText = '演示地形 REV ' + String(this.terrain.revision) + ' 已就绪，可让 Agent 分析变化影响。';
+    this.errorText = '演示地形 REV ' + String(this.terrain.revision) + ' 已就绪，可让助手分析变化影响。';
   }
 
   private clearPreview(): void {
@@ -1042,22 +1042,23 @@ struct AgentPage {
       Drone3DBackground({ scrimColor: '#5207121C' })
       Column() {
         TopBar({ title: 'AERIS 调度助手', showBack: true })
-        Row() {
-          Text(this.connection === 'checking' ? '检查助手服务…' : this.connection === 'offline' ? '助手服务未连接' :
-            this.health !== null && this.health.provider === 'maas' ? '华为云模型接口 · 工具模式' : '本地规则模式 · 模型未接入')
-            .layoutWeight(1)
-            .fontSize(11)
-            .fontColor(this.connection === 'offline' ? '#B42318' : '#D9ECF5')
-          Button('刷新')
-            .height(30)
-            .fontSize(11)
-            .backgroundColor('#355C7D')
-            .onClick(() => {
-              this.refresh();
-            })
+        if (this.connection === 'online') {
+          Row() {
+            Text('助手已连接')
+              .layoutWeight(1)
+              .fontSize(12)
+              .fontColor('#D9ECF5')
+            Button('刷新')
+              .height(30)
+              .fontSize(12)
+              .backgroundColor('#355C7D')
+              .onClick(() => {
+                this.refresh();
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 5, bottom: 5 })
         }
-        .width('100%')
-        .padding({ left: 14, right: 14, top: 5, bottom: 5 })
         if (this.errorText.length > 0) {
           Text(this.errorText)
             .width('100%')
@@ -1081,20 +1082,30 @@ struct AgentPage {
                 .lineHeight(20)
                 .fontColor('#3D4A45')
                 .margin({ top: 8 })
-              Text('已接入：\n' + (this.capabilities === null ? '能力清单加载中…' : this.capabilities.available.join('\n')))
-                .width('100%')
-                .fontSize(11)
-                .lineHeight(17)
-                .padding(10)
-                .margin({ top: 10 })
-                .backgroundColor('#E6F7F0')
-                .borderRadius(8)
-              Text('可试：从医疗物资中转站到北区应急中心，配送 1 公斤药品。\n所有工具结果都显示来源；重要操作必须确认。')
-                .width('100%')
-                .fontSize(11)
-                .lineHeight(18)
-                .fontColor('#52655E')
-                .margin({ top: 10 })
+              if (this.capabilities !== null) {
+                Text('已接入：\n' + this.capabilities.available.join('\n'))
+                  .width('100%')
+                  .fontSize(12)
+                  .lineHeight(18)
+                  .padding(10)
+                  .margin({ top: 10 })
+                  .backgroundColor('#E6F7F0')
+                  .borderRadius(8)
+              }
+              if (this.connection === 'online') {
+                Text('可试：从医疗物资中转站到北区应急中心，配送 1 公斤药品。')
+                  .width('100%')
+                  .fontSize(12)
+                  .lineHeight(18)
+                  .fontColor('#52655E')
+                  .margin({ top: 10 })
+              } else if (this.connection === 'offline') {
+                Text('助手没连上，这里先不对话。')
+                  .width('100%')
+                  .fontSize(12)
+                  .fontColor('#52655E')
+                  .margin({ top: 10 })
+              }
             }
             ForEach(this.messages, (message: ChatMessage) => {
               this.messageView(message)
@@ -1225,7 +1236,7 @@ struct AgentPage {
               .width(76)
               .height(44)
               .backgroundColor(this.busy ? '#B54708' : '#0B6E4F')
-              .enabled(this.busy || this.input.trim().length > 0)
+              .enabled(this.busy || (this.connection === 'online' && this.input.trim().length > 0))
               .onClick(() => {
                 if (this.busy) {
                   this.stop();
@@ -1236,14 +1247,6 @@ struct AgentPage {
           }
           .width('100%')
           .margin({ top: 6 })
-          Text('演示 · dispatch_enabled=false · 密钥只留在服务端')
-            .width('100%')
-            .fontSize(11)
-            .fontColor('#355C7D')
-            .backgroundColor('#E6F0F6')
-            .borderRadius(4)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-            .margin({ top: 5 })
         }
         .width('100%')
         .padding(12)

@@ -23,8 +23,8 @@ struct SettingsPage {
   aboutToAppear(): void {
     const settings = SettingsStore.load();
     this.mode = settings.mode;
-    this.apiBase = settings.apiBase;
-    this.assistantBase = settings.assistantBase;
+    this.apiBase = settings.apiBase === DEFAULT_API_BASE ? '' : settings.apiBase;
+    this.assistantBase = settings.assistantBase === DEFAULT_ASSISTANT_BASE ? '' : settings.assistantBase;
     SettingsStore.publish(settings);
   }
 
@@ -34,12 +34,12 @@ struct SettingsPage {
     settings.apiBase = this.apiBase.trim().length === 0 ? DEFAULT_API_BASE : this.apiBase.trim();
     settings.assistantBase = this.assistantBase.trim().length === 0 ? DEFAULT_ASSISTANT_BASE : this.assistantBase.trim();
     settings.bg3dEnabled = this.bg3dEnabled;
-    this.apiBase = settings.apiBase;
-    this.assistantBase = settings.assistantBase;
     SettingsStore.save(settings);
     Repository.invalidate();
+    this.apiBase = settings.apiBase === DEFAULT_API_BASE ? '' : settings.apiBase;
+    this.assistantBase = settings.assistantBase === DEFAULT_ASSISTANT_BASE ? '' : settings.assistantBase;
     this.errorText = '';
-    this.message = '已保存。任务与地图使用 API 地址，Agent 使用独立助手地址。';
+    this.message = '已保存。';
   }
 
   private testConnection(): void {
@@ -56,8 +56,7 @@ struct SettingsPage {
     }
     source.getHealth().then((health: Health) => {
       this.testing = false;
-      this.message = '已连通。status=' + health.status + '，storage_backend=' + health.storage_backend +
-        '，service=' + health.service;
+      this.message = health.status === 'ok' ? '已连通。' : '已连通，服务状态：' + health.status;
       if (health.status === 'degraded') {
         AlertStore.add('health_degraded', '服务降级', '测试连接时 /health 为 degraded。' + health.storage_note, '设置');
       }
@@ -81,7 +80,7 @@ struct SettingsPage {
     }
     client.health().then((health: AssistantHealth) => {
       this.testingAssistant = false;
-      this.message = '助手已连通：' + (health.provider === 'maas' ? '华为云模型接口 · 工具模式' : '本地规则模式 · 模型未接入');
+      this.message = '助手已连通。';
     }).catch((err: Object) => {
       this.testingAssistant = false;
       this.errorText = AlertStore.recordFromError('测试助手', err);
@@ -151,15 +150,15 @@ struct SettingsPage {
               }
               .margin({ top: 8 })
 
-              Text('API 地址')
+              Text('服务地址')
                 .fontSize(16)
                 .fontWeight(FontWeight.Medium)
                 .margin({ top: 16 })
-              Text('手机和后端怎么连通还没定，同 Wi-Fi 或公网都可以。把地址改成手机实际能访问的主机，默认只是占位。')
+              Text('填手机实际能访问的地址。留空则用默认地址。')
                 .fontSize(13)
                 .fontColor('#3D4A45')
                 .margin({ top: 4 })
-              TextInput({ text: this.apiBase, placeholder: DEFAULT_API_BASE })
+              TextInput({ text: this.apiBase, placeholder: '默认地址' })
                 .width('100%')
                 .height(44)
                 .margin({ top: 8 })
@@ -168,14 +167,10 @@ struct SettingsPage {
                   this.apiBase = value;
                 })
 
-              Text('测试连接会请求这个地址的健康检查，跟上面选哪一项无关。')
+              Text('测试连接只检查这个地址能不能打开，不代表已经在飞。')
                 .fontSize(13)
                 .fontColor('#3D4A45')
                 .margin({ top: 8 })
-              Text('工程允许明文 HTTP，方便局域网调试。公网请改成 https。')
-                .fontSize(13)
-                .fontColor('#7A4E00')
-                .margin({ top: 4 })
 
               Button(this.testing ? '正在测试…' : '测试连接')
                 .width('100%')
@@ -185,15 +180,15 @@ struct SettingsPage {
                 .onClick(() => {
                   this.testConnection();
                 })
-              Text('Agent 助手地址')
+              Text('助手地址')
                 .fontSize(16)
                 .fontWeight(FontWeight.Medium)
                 .margin({ top: 18 })
-              Text('独立助手服务默认端口 8012；控制台 BFF 也可使用同一域名下的 /api/assistant 路径。健康检查不代表云端模型已联通。')
+              Text('调度助手单独使用这个地址。连上不代表云端模型已开通。')
                 .fontSize(13)
                 .fontColor('#3D4A45')
                 .margin({ top: 4 })
-              TextInput({ text: this.assistantBase, placeholder: DEFAULT_ASSISTANT_BASE })
+              TextInput({ text: this.assistantBase, placeholder: '默认地址' })
                 .width('100%')
                 .height(44)
                 .margin({ top: 8 })
@@ -201,7 +196,7 @@ struct SettingsPage {
                 .onChange((value: string) => {
                   this.assistantBase = value;
                 })
-              Button(this.testingAssistant ? '正在测试助手…' : '测试 Agent 连接')
+              Button(this.testingAssistant ? '正在测试助手…' : '测试助手连接')
                 .width('100%')
                 .margin({ top: 8 })
                 .backgroundColor('#355C7D')
