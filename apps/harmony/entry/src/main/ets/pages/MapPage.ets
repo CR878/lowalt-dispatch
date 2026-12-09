@@ -270,10 +270,11 @@ struct MapPage {
       }
       this.publish('fit');
     } else if (event === 'p0-fail') {
-      this.probe = 'p1';
+      // 演示锁定离线地理底图。在线瓦片会被 OSM 拦截页替换，不能盖住 P2。
+      this.probe = 'done';
       this.shownTier = 'p2';
     } else if (event === 'p1-ok') {
-      this.shownTier = 'p1';
+      this.shownTier = 'p2';
       this.probe = 'done';
       this.publish('fit');
     } else if (event === 'p1-fail') {
@@ -795,8 +796,9 @@ struct MapPage {
           min: 0,
           max: this.drillProfile.duration_s,
           step: 0.1,
-          style: SliderStyle.OutSet
+          style: SliderStyle.InSet
         })
+          .showTips(false)
           .width('100%')
           .selectedColor(brandPrimary)
           .margin({ top: 4 })

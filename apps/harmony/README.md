@@ -101,6 +101,23 @@ P0 需要在 AGC 开通地图服务，并在开通后重新申请调试 Profile�
 
 本段写入时，这台环境没有 DevEco / 模拟器，**没有**宣称 `hvigorw assembleHap` 已通过。能复跑的是 `node test/check.mjs`。
 
+
+## 2026-12-09 模拟器演示：离线地理底图、卫星与深圳湾三维
+
+工作副本是 `/Users/cr/Public/dsh/demo/harmony-geo-visual-v11`，分支 `cursor/harmony-geo-visual-v11-999d`。没有改动桌面主工程 `~/Desktop/华为ict/lowalt-dispatch`，没有改 M3，自动派飞保持关闭。
+
+本轮相对上一提交补了这些：
+
+- 演示主地图锁定离线地理底图 P2。`p0-fail` 和 `p1-ok` 都停在 `shownTier = 'p2'`，避免 OSM 公共瓦片的拦截页盖住离线街道图。
+- 离线街道图和卫星图改为在同一块 Canvas 上用 PixelMap 绘制，卫星图铺满地图区，不再只剩局部。
+- 首页「深圳湾三维」从说明弹窗改为进入 `pages/ShenzhenPage`。离线包在 `rawfile/shenzhen/`，来源是控制台深圳湾程序生成艺术场景，不是测绘地图。
+- 模拟器 Mate 90 Pro 的 ArkWeb 关闭了 WebGL。深圳页在创建三维渲染失败时改播预渲染 `rawfile/shenzhen/flight.mp4`。这是仿真回放，不是实时三维交互，也不是实飞。兜底时页面内的说明条和视角按钮会被隐藏，所以模拟器画面本身不带这句说明；演示视频底部字幕写了「模拟器内预渲染仿真飞行 · 不是实飞」。
+- 去掉首页三维背景底部那句会和入口重叠的说明。演练时间轴 Slider 改为 InSet，并关掉气泡，避免露出多余小数。
+
+模拟器上看到的是：任务列表、任务详情、街道底图上的红色禁飞区和绿色航线、规划演练播放（未下发）、卫星底图、深圳湾城区和沿航线移动的飞机。演示视频约 35.5 秒，留在本机 `/Users/cr/Public/dsh/demo/artifacts/preview-20261209/harmony-demo-20261209.mp4`，这个拼好的演示视频不入库。
+
+仍未验证：真机、签名、AGC、真实后端。首页从深圳页返回后，任务列表有时不在可视区；禁飞区标签的白底会盖住一部分红框。这两处本轮没有修。
+
 ## 3D 无人机背景（CR30 旋转与零件循环拆解）
 
 - 资产来源：上游 `Gindama713/lowalt-dispatch` 的 `references/rea-city-flight/web/public/models/cr30_lod1.glb`（约 844 KB，内置 318 个带 `explodeDir` / `explodeDist` / `stagger` 元数据的零件）。

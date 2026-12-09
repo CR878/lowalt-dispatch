@@ -135,8 +135,7 @@ struct Index {
       return;
     }
     if (entryKey === 'shenzhen') {
-      this.showInfo('深圳湾三维 · 演示',
-        '第 4 期再在鸿蒙重做带标注的深圳湾三维。程序生成的艺术场景，不是测绘官方地图，不是实飞。本期仅有此说明，未新增页面；后续若使用 ArkWeb，将复用离线 Three/Draco，不依赖外网 CDN。');
+      router.pushUrl({ url: 'pages/ShenzhenPage' });
     }
   }
 

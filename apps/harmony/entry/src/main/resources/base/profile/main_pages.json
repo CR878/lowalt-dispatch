@@ -8,6 +8,7 @@
     "pages/EnuSketchPage",
     "pages/AgentPage",
     "pages/AlertsPage",
-    "pages/SettingsPage"
+    "pages/SettingsPage",
+    "pages/ShenzhenPage"
   ]
 }

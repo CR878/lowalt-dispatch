@@ -23,7 +23,7 @@ export struct GeoMapView {
   @Prop @Watch('onDrill') drillEpoch: number = 0;
   @Prop @Watch('onZoom') zoomEpoch: number = 0;
   @Prop zoomOp: number = 0;
-  @Prop @Watch('onFocus') focusEpoch: number = 0;
+  @Prop @Watch('onFocusEpoch') focusEpoch: number = 0;
   private mapController?: map.MapComponentController;
   private mapOptions: mapCommon.MapOptions = {
     position: {
@@ -31,7 +31,7 @@ export struct GeoMapView {
       zoom: 13
     }
   };
-  private mapCallback: AsyncCallback<map.MapComponentController> | null = null;
+  private mapCallback: ((err: Object, controller: map.MapComponentController) => void) | null = null;
   private loaded: boolean = false;
   private finished: boolean = false;
   private gcjReady: boolean = false;
@@ -87,7 +87,7 @@ export struct GeoMapView {
     }
   }
 
-  onFocus(): void {
+  onFocusEpoch(): void {
     const focus = MapFrameStore.focus;
     if (!this.shown || focus === null || this.mapController === undefined) {
       return;

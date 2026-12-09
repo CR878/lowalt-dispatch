@@ -2,6 +2,7 @@ import { webview } from '@kit.ArkWeb';
 import { MapFrameStore } from '../common/MapFrame';
 import { enuToLngLat, lngLatToEnu } from '../common/EnuGeo';
 import { collectBounds } from '../model/map_math';
+import { Position } from '../model/types';
 
 let webReady: () => void = (): void => {};
 let webFail: (reason: string) => void = (_reason: string): void => {};
@@ -40,7 +41,7 @@ export struct WebGeoMap {
   @Prop @Watch('onDrill') drillEpoch: number = 0;
   @Prop @Watch('onZoom') zoomEpoch: number = 0;
   @Prop zoomOp: number = 0;
-  @Prop @Watch('onFocus') focusEpoch: number = 0;
+  @Prop @Watch('onFocusEpoch') focusEpoch: number = 0;
   private controller: webview.WebviewController = new webview.WebviewController();
   private bridge: GeoJsBridge = new GeoJsBridge();
   private ready: boolean = false;
@@ -90,7 +91,7 @@ export struct WebGeoMap {
     }
   }
 
-  onFocus(): void {
+  onFocusEpoch(): void {
     const focus = MapFrameStore.focus;
     if (!this.ready || focus === null) {
       return;
@@ -278,7 +279,7 @@ export struct WebGeoMap {
     out.push({ points: points, fill: fill, stroke: stroke, width: width });
   }
 
-  private pushEnd(out: GeoPoint[], point: { x_m: number | null; y_m: number | null } | null, title: string,
+  private pushEnd(out: GeoPoint[], point: Position | null, title: string,
     color: string): void {
     if (point === null || point.x_m === null || point.y_m === null) {
       return;

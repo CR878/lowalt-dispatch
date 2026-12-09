@@ -162,18 +162,6 @@ export struct Drone3DBackground {
         .backgroundColor(this.scrimColor)
         .hitTestBehavior(HitTestMode.None)
 
-      Column() {
-        Blank()
-        Text('三维装饰不可用时为深色兜底，不是地理底图')
-          .fontSize(11)
-          .fontColor('#D6E4F0')
-          .margin({ bottom: 10 })
-      }
-      .width('100%')
-      .height('100%')
-      .justifyContent(FlexAlign.End)
-      .alignItems(HorizontalAlign.Center)
-      .hitTestBehavior(HitTestMode.None)
     }
     .width('100%')
     .height('100%')

@@ -1,3 +1,5 @@
+import { image } from '@kit.ImageKit';
+import { AppHost } from '../client/AppHost';
 import { MapFrameStore } from '../common/MapFrame';
 import { lngLatToEnu, OFFLINE_IMAGE_BOUNDS } from '../common/EnuGeo';
 import { sampleDrill } from '../model/drill_preview';
@@ -25,7 +27,7 @@ export struct EnuSketchCanvas {
   @Prop @Watch('onDrill') drillEpoch: number = 0;
   @Prop @Watch('onZoom') zoomEpoch: number = 0;
   @Prop zoomOp: number = 0;
-  @Prop @Watch('onFocus') focusEpoch: number = 0;
+  @Prop @Watch('onFocusEpoch') focusEpoch: number = 0;
   @State imgX: number = 0;
   @State imgY: number = 0;
   @State imgW: number = 8;
@@ -43,6 +45,39 @@ export struct EnuSketchCanvas {
   private ready: boolean = false;
   private fitBounds: MapBounds = { minX: 0, maxX: 3000, minY: 0, maxY: 3000 };
   private sawFocus: string = '';
+  private streetBitmap: image.PixelMap | null = null;
+  private satelliteBitmap: image.PixelMap | null = null;
+  private basemapLoading: boolean = false;
+
+  aboutToAppear(): void {
+    this.loadBasemaps();
+  }
+
+  private loadBasemaps(): void {
+    if (this.basemapLoading || (this.streetBitmap !== null && this.satelliteBitmap !== null)) {
+      return;
+    }
+    this.basemapLoading = true;
+    this.loadOneBasemap('geomap/street.png', false);
+    this.loadOneBasemap('geomap/satellite.jpg', true);
+  }
+
+  private async loadOneBasemap(path: string, satellite: boolean): Promise<void> {
+    try {
+      const ctx = AppHost.requireContext();
+      const fd = ctx.resourceManager.getRawFdSync(path);
+      const source = image.createImageSource(fd);
+      const bitmap = await source.createPixelMap();
+      if (satellite) {
+        this.satelliteBitmap = bitmap;
+      } else {
+        this.streetBitmap = bitmap;
+      }
+      this.redraw();
+    } catch (_err) {
+      // 离线底图读失败时保留画布，不改用在线瓦片。
+    }
+  }
 
   onOverlay(): void {
     this.redraw();
@@ -70,7 +105,7 @@ export struct EnuSketchCanvas {
     }
   }
 
-  onFocus(): void {
+  onFocusEpoch(): void {
     const focus = MapFrameStore.focus;
     if (focus === null) {
       return;
@@ -89,21 +124,6 @@ export struct EnuSketchCanvas {
 
   build() {
     Stack() {
-      if (this.showBasemap) {
-        if (this.basemapStyle === 'satellite') {
-          Image($rawfile('geomap/satellite.jpg'))
-            .width(this.imgW)
-            .height(this.imgH)
-            .position({ x: this.imgX, y: this.imgY })
-            .objectFit(ImageFit.Fill)
-        } else {
-          Image($rawfile('geomap/street.png'))
-            .width(this.imgW)
-            .height(this.imgH)
-            .position({ x: this.imgX, y: this.imgY })
-            .objectFit(ImageFit.Fill)
-        }
-      }
       Canvas(this.context)
         .width('100%')
         .height('100%')
@@ -220,6 +240,12 @@ export struct EnuSketchCanvas {
     }
     const ctx = this.context;
     ctx.clearRect(0, 0, this.viewW, this.viewH);
+    if (this.showBasemap) {
+      const bitmap = this.basemapStyle === 'satellite' ? this.satelliteBitmap : this.streetBitmap;
+      if (bitmap !== null) {
+        ctx.drawImage(bitmap, this.imgX, this.imgY, this.imgW, this.imgH);
+      }
+    }
     if (!this.showBasemap) {
       ctx.fillStyle = mapCanvas;
       ctx.fillRect(0, 0, this.viewW, this.viewH);
