@@ -1,6 +1,5 @@
 import { router } from '@kit.ArkUI';
 import { AlertStore } from '../client/AlertStore';
-import { describeDefaultNetwork } from '../client/NetworkLabel';
 import { Repository } from '../client/Repository';
 import { SettingsStore } from '../client/SettingsStore';
 import { Health } from '../model/types';
@@ -10,16 +9,11 @@ import { Drone3DBackground } from '../view/Drone3DBackground';
 @Component
 struct Index {
   @StorageLink('sourceMode') sourceMode: string = 'mock';
-  @StorageLink('apiBase') apiBase: string = '';
   @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
   @StorageLink('alertCount') alertCount: number = 0;
   @State healthText: string = '检查中';
-  @State networkText: string = '读取中';
   @State statusNote: string = '';
   @State refreshing: boolean = false;
-  @State infoVisible: boolean = false;
-  @State infoTitle: string = '';
-  @State infoText: string = '';
   private healthTimer: number = -1;
   private scroller: Scroller = new Scroller();
 
@@ -58,36 +52,9 @@ struct Index {
       this.statusNote = AlertStore.recordFromError('首页状态', err);
       this.refreshing = false;
     });
-    describeDefaultNetwork().then((label: string) => {
-      this.networkText = label;
-    });
-  }
-
-  private showInfo(title: string, text: string): void {
-    this.infoTitle = title;
-    this.infoText = text;
-    this.infoVisible = true;
   }
 
   private handleChip(kind: string): void {
-    if (kind === 'connection') {
-      const mockNote = this.sourceMode === 'mock' ? '当前是 Mock 示例，状态来自本地数据，不表示真实服务已连接。' : '';
-      this.showInfo('连接状态', '健康检查：' + this.healthText + '\n默认网络：' + this.networkText + '\n' + mockNote);
-      return;
-    }
-    if (kind === 'source') {
-      const source = this.sourceMode === 'http' ? '真实接口：' + this.apiBase : 'Mock 示例：读取应用内置数据';
-      this.showInfo('数据源', source + '\n可在已有设置页切换数据源与一期 API 地址。');
-      return;
-    }
-    if (kind === 'simulation') {
-      this.showInfo('仿真数据', '场景、航线和示例任务都是仿真或构造数据，不是实测飞行。本应用不下发飞控指令。');
-      return;
-    }
-    if (kind === 'dispatch') {
-      this.showInfo('自动派飞：关闭', '此状态只读，不可打开。本期不提供开启入口，也不会下发派飞或飞控指令。');
-      return;
-    }
     if (kind === 'background') {
       SettingsStore.setBg3dEnabled(!this.bg3dEnabled);
     }
@@ -118,27 +85,6 @@ struct Index {
       router.pushUrl({ url: 'pages/AgentPage' });
       return;
     }
-    if (entryKey === 'intakes') {
-      router.pushUrl({ url: 'pages/AgentPage' });
-      return;
-    }
-    if (entryKey === 'environment') {
-      this.showInfo('环境状态 · 不可用', '第 4 期再提供只读环境摘要。本期没有环境页面或接口请求，也不搬天气、风场 WebGL。');
-      return;
-    }
-    if (entryKey === 'geo') {
-      this.showInfo('地理规划 · 不可用', '后续新页先提供真实地点的路线摘要和冲突列表。地理底图待授权与组件选型后接入，瓦片仍在线加载，不制作本地地图包；检查失败显示「未知」，不放行。');
-      return;
-    }
-    if (entryKey === 'flysafe') {
-      this.showInfo('厂商围栏参考 · 不可用',
-        '后续新页提供大疆 FlySafe 厂商地理围栏参考，不是 UOM，也不是飞行批准。全国红区将作为地理规划页里的开关，颜色为 #d64545；查询失败显示「未知」，不放行。点击红区查看备注目前控制台也还没落地，不宣称已有。');
-      return;
-    }
-    if (entryKey === 'cr30') {
-      this.showInfo('CR30 巡展 · 演示', '当前首页与已有页面使用 rawfile/drone3d/ 中的离线 CR30 模型，展示旋转和零件循环拆解／复原动画。这是本机演示背景，不是实飞；本期没有新增巡展页面。');
-      return;
-    }
     if (entryKey === 'shenzhen') {
       router.pushUrl({ url: 'pages/ShenzhenPage' });
     }
@@ -160,20 +106,13 @@ struct Index {
   }
 
   @Builder
-  sectionTitle(title: string, subtitle: string) {
-    Row() {
-      Text(title)
-        .fontSize(18)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#10231E')
-      Blank()
-      Text(subtitle)
-        .fontSize(11)
-        .fontColor('#52655E')
-    }
-    .width('100%')
-    .margin({ top: 18, bottom: 10 })
-    .alignItems(VerticalAlign.Center)
+  sectionTitle(title: string) {
+    Text(title)
+      .fontSize(18)
+      .fontWeight(FontWeight.Medium)
+      .fontColor('#10231E')
+      .width('100%')
+      .margin({ top: 18, bottom: 10 })
   }
 
   @Builder
@@ -240,9 +179,9 @@ struct Index {
             }
             .alignItems(HorizontalAlign.Start)
             Blank()
-            Text('一期 · 鸿蒙')
-              .fontSize(11)
-              .fontColor('#D9ECF5')
+            Text('仿真演示')
+              .fontSize(12)
+              .fontColor('#F2FAF7')
               .backgroundColor('#33000000')
               .borderRadius(12)
               .padding({ left: 10, right: 10, top: 5, bottom: 5 })
@@ -262,11 +201,6 @@ struct Index {
                 .fontColor('#0B6E4F')
             }
             .width('100%')
-            Text(this.networkText + ' · ' + (this.sourceMode === 'http' ? '真实接口' : 'Mock 示例'))
-              .width('100%')
-              .fontSize(12)
-              .fontColor('#52655E')
-              .margin({ top: 6 })
             if (this.statusNote.length > 0) {
               Text(this.statusNote)
                 .width('100%')
@@ -276,6 +210,11 @@ struct Index {
                 .fontColor('#52655E')
                 .margin({ top: 5 })
             }
+            Row() {
+              this.statusChip(this.bg3dEnabled ? '3D 背景：开' : '3D 背景：关', 'background')
+            }
+            .width('100%')
+            .margin({ top: 10 })
           }
           .width('100%')
           .padding(14)
@@ -284,30 +223,6 @@ struct Index {
           .border({ width: 1, color: '#66FFFFFF' })
           .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
-
-          Scroll() {
-            Row({ space: 8 }) {
-              this.statusChip('连接：' + this.healthText, 'connection')
-              this.statusChip('数据源：' + (this.sourceMode === 'http' ? '真实接口' : 'Mock 示例'), 'source')
-              this.statusChip('仿真数据', 'simulation')
-              this.statusChip('自动派飞：关闭', 'dispatch')
-              this.statusChip(this.bg3dEnabled ? '3D 背景：开' : '3D 背景：关', 'background')
-            }
-            .height(32)
-            .padding({ right: 16 })
-          }
-          .width('100%')
-          .height(32)
-          .margin({ top: 14 })
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-          .align(Alignment.Start)
-
-          Text('仿真或构造数据 · 非实测飞行 · 不下发飞控指令')
-            .width('100%')
-            .fontSize(11)
-            .fontColor('#D9ECF5')
-            .margin({ top: 10 })
         }
         .width('100%')
         .padding({ left: 16, right: 16, top: 22, bottom: 14 })
@@ -315,53 +230,31 @@ struct Index {
         Refresh({ refreshing: $$this.refreshing }) {
           Scroll(this.scroller) {
             Column() {
-              this.sectionTitle('功能', '任务与本机状态')
+              this.sectionTitle('功能')
               Row({ space: 12 }) {
-                this.capsule('任务列表', '已有任务与状态', '进入', 'tasks', 'normal')
-                this.capsule('新建任务', '创建 ENU 米制任务', '进入', 'create', 'normal')
+                this.capsule('任务列表', '查看任务', '进入', 'tasks', 'normal')
+                this.capsule('新建任务', '填写起终点', '进入', 'create', 'normal')
               }
               .width('100%')
               Row({ space: 12 }) {
-                this.capsule('调度助手', '多轮工具 · 任务工单', '进入', 'agent', 'normal')
-                this.capsule('环境状态', '后续提供只读摘要', '不可用', 'environment', 'unavailable')
-              }
-              .width('100%')
-              .margin({ top: 12 })
-              Row({ space: 12 }) {
-                this.capsule('告警', '本机列表 · ' + String(this.alertCount) + ' 条', '查看', 'alerts', 'normal')
-                this.capsule('设置', '数据源与背景设置', '进入', 'settings', 'normal')
+                this.capsule('调度助手', '对话安排', '进入', 'agent', 'normal')
+                this.capsule('告警', String(this.alertCount) + ' 条', '查看', 'alerts', 'normal')
               }
               .width('100%')
               .margin({ top: 12 })
-
-              this.sectionTitle('规划', '已有 ENU 与后续能力')
               Row({ space: 12 }) {
-                this.capsule('场景地图', '街道 / 卫星底图 · 仿真叠层', '进入', 'map', 'normal')
-                this.capsule('地理规划', '路线摘要与冲突列表', '不可用', 'geo', 'unavailable')
-              }
-              .width('100%')
-              Row({ space: 12 }) {
-                this.capsule('厂商围栏参考', 'FlySafe · 非批准', '不可用', 'flysafe', 'reference')
-                Column()
-                  .layoutWeight(1)
-                  .height(72)
+                this.capsule('设置', '连接与背景', '进入', 'settings', 'normal')
+                this.capsule('地图', '街道与卫星', '进入', 'map', 'normal')
               }
               .width('100%')
               .margin({ top: 12 })
 
-              this.sectionTitle('演示', '明确标注，不冒充实飞')
+              this.sectionTitle('场景')
               Row({ space: 12 }) {
-                this.capsule('CR30 巡展', '离线模型与拆解动画', '演示', 'cr30', 'demo')
-                this.capsule('深圳湾三维', '程序生成艺术场景', '演示', 'shenzhen', 'demo')
+                this.capsule('深圳湾三维', '湾区场景', '进入', 'shenzhen', 'normal')
               }
               .width('100%')
-
-              Text('第 1 期仅重构首页信息架构。不可用与演示入口只展示说明，不新增后端能力。')
-                .width('100%')
-                .fontSize(11)
-                .fontColor('#52655E')
-                .textAlign(TextAlign.Center)
-                .margin({ top: 20, bottom: 24 })
+              .margin({ bottom: 24 })
             }
             .width('100%')
             .padding({ left: 16, right: 16, bottom: 16 })
@@ -378,46 +271,6 @@ struct Index {
       }
       .width('100%')
       .height('100%')
-
-      if (this.infoVisible) {
-        Stack({ alignContent: Alignment.Center }) {
-          Column()
-            .width('100%')
-            .height('100%')
-            .backgroundColor('#66000000')
-            .onClick(() => {
-              this.infoVisible = false;
-            })
-          Column() {
-            Text(this.infoTitle)
-              .width('100%')
-              .fontSize(19)
-              .fontWeight(FontWeight.Medium)
-              .fontColor('#10231E')
-            Text(this.infoText)
-              .width('100%')
-              .fontSize(14)
-              .lineHeight(22)
-              .fontColor('#3D4A45')
-              .margin({ top: 14 })
-            Button('知道了')
-              .width('100%')
-              .height(44)
-              .margin({ top: 20 })
-              .backgroundColor('#0B6E4F')
-              .onClick(() => {
-                this.infoVisible = false;
-              })
-          }
-          .width('86%')
-          .padding(20)
-          .backgroundColor('#FFFFFFFF')
-          .borderRadius(20)
-          .alignItems(HorizontalAlign.Start)
-        }
-        .width('100%')
-        .height('100%')
-      }
     }
     .width('100%')
     .height('100%')

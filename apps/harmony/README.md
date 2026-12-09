@@ -16,7 +16,7 @@ apps/harmony/
     model/                          与 core/models.py、envelopes.py 对齐的类型和解析
     client/                         DataSource、MockDataSource、HttpDataSource、偏好设置、本地告警
     pages/                          七个页面
-    view/                           顶部 MOCK/真实 角标、「仿真数据」提示、CR30 3D 旋转/拆解背景组件
+    view/                           顶栏、CR30 3D 旋转/拆解背景、地图画布。首页只留一处「仿真演示」
   entry/src/main/resources/
     base/profile/network_config.json  明文 HTTP（局域网调试）
     rawfile/mock/*.json               示例数据，文件内 example_note 写明「示例」
@@ -32,15 +32,15 @@ apps/harmony/
 
 | 页面 | 做什么 |
 |---|---|
-| 首页 | `GET /health`，前台每 10 秒轮询，下拉刷新；入口到其他页 |
+| 首页 | `GET /health`，前台每 10 秒轮询，下拉刷新。入口只有能打开的页面：任务列表、新建任务、调度助手、告警、设置、地图（`pages/MapPage`）、深圳湾三维。右上角一处「仿真演示」。没有「不可用」弹窗 |
 | 任务列表 | `GET /tasks`，下拉刷新，进入详情或新建 |
 | 新建任务 | 任务单 `POST /tasks` → 场景 v0 `POST .../snapshots/from-scene` → `POST .../plan` |
 | 任务详情 | 任务单、最新快照、航线版本、备降余量；「重新规划」「在地图看」 |
-| 地图 | 默认是街道或卫星底图加仿真叠层。灰格 ENU 只在「ENU示意」次级页。选中航线后有贴底的「规划演练 · 未下发」时间轴 |
+| 地图 | 默认是街道或卫星底图加航线、禁飞区和备降点。灰格只在顶栏「示意」次级页。选中航线后有贴底的「航线时序」，播放、倍速和定位航点仍在 |
 | 告警 | 没有后端告警接口。规划 `found=false`、409 快照过期、请求失败或超时、`/health` 为 degraded，记在本机列表 |
 | 设置 | Mock / 真实接口、API 地址、测试连接（直接打 `/health`）。用 Preferences 记住 |
 
-顶部始终有数据源角标（`MOCK` 或 `真实接口`）、「仿真数据」提示以及 `3D背景：开/关` 快捷切换。场景和航线在服务端也会标成仿真。
+首页右上角是全应用唯一的「仿真演示」。其它页顶栏不再挂 MOCK 或仿真横幅。首页运行状态卡里可以开关 3D 背景。设置页仍可在「本地示例」和「真实接口」之间切换。场景和航线在服务端仍标成仿真。
 
 ## 规划演练时间轴（未下发）
 
@@ -55,7 +55,9 @@ apps/harmony/
 
 播放、暂停、重置、拖动和倍速（1 / 10 / 30 / 60）只改变观看进度。时刻用响应里的 `time_knots` 和 `waypoint_times`，手机端不另算一套 ETA。倍速不改变预计耗时。真实接口下可以把 `preview_speed_mps` 设在 0.5 到 100，服务端会返回新的时序。Mock 只用 `rawfile/mock/insight_v1.json`，而且只在航线 id 和航点与示例折线 `v1` 一致、又没有地速覆盖时套用；对不上就提示，不把示例时间套到别的航线上。
 
-面板写出响应里的 `timing_source` 和 `limitation`，标题是「规划演练 · 未下发」。
+面板写出响应里的 `timing_source` 和 `limitation`。折叠时标题是「航线时序」，不再重复「规划演练 · 未下发」和「仿真」。
+
+调度助手空态只列出已经接入的能力，不再展示「尚未接入」清单，也不把没有的能力写成已接入。
 
 助手富界面：
 
@@ -89,15 +91,15 @@ Mock 数据源不会为了演练去请求网络。真实接口失败时只在演
 
 实现在 `common/EnuGeo.ets`。自检三点：`(0,0) → (121.473700, 31.230400)`，`(150,150) → (121.475276, 31.231747)`，`(3000,3000) → (121.505216, 31.257349)`。
 
-P2 街道图由 OpenStreetMap 道路、水系矢量画成浅色图（© OpenStreetMap contributors）。CARTO Positron 现在要 API key，这里不编造密钥。卫星图是 EOX 的 Sentinel-2 cloudless 2021 切片（CC BY 4.0，包含修改后的 Copernicus Sentinel 数据）。四角写在 `rawfile/geomap/bounds.json`，和 `OFFLINE_IMAGE_BOUNDS` 对齐。这是显示锚点叠加，左下角常驻「显示锚点叠加 · 非测绘配准」；走 P2 时再加「离线底图 · 演示用」。
+P2 街道图由 OpenStreetMap 道路、水系矢量画成浅色图（© OpenStreetMap contributors）。CARTO Positron 现在要 API key，这里不编造密钥。卫星图是 EOX 的 Sentinel-2 cloudless 2021 切片（CC BY 4.0，包含修改后的 Copernicus Sentinel 数据）。四角写在 `rawfile/geomap/bounds.json`，和 `OFFLINE_IMAGE_BOUNDS` 对齐。版权署名仍在地图左下角，字号更小。页面上不再写「显示锚点叠加 · 非测绘配准」或「离线底图 · 演示用」。
 
 P0 需要在 AGC 开通地图服务，并在开通后重新申请调试 Profile、手动签名。`module.json5` **没有**填写 `client_id`：规范写明从 5.0.2(14) 起通常不需要，真要填也只能由用户在 AGC 取，不能写占位密钥。Map Kit 在模拟器上经常是空白；空白或 5 秒超时会离开 P0。
 
-顶栏「ENU示意」进入 `pages/EnuSketchPage`。那一页才是原来的灰格 Canvas，顶部常驻「局部 ENU 示意 · 非地理底图」，并保留图层开关、点选、缩放和全览。地图页不挂 `Drone3DBackground`。
+顶栏「示意」进入 `pages/EnuSketchPage`。那一页才是原来的灰格 Canvas，标题是「示意」，并保留图层开关、点选、缩放和全览。地图页不挂 `Drone3DBackground`。
 
-演练面板贴在底图下沿，默认折叠（`drillDetailOpen = false`）。折叠时仍能播放、暂停、重置、倍速和拖动时间轴，并看得到「规划演练 · 未下发」「仿真」「不是实时遥测，也不会下发。」展开后才是时刻来源、限制说明、起飞到达、直连核对和航点列表。定位航点成功会把面板展开。仿真标签用棕橙色，不用品牌绿。
+演练面板贴在底图下沿，默认折叠（`drillDetailOpen = false`）。折叠时仍能播放、暂停、重置、倍速和拖动时间轴。展开后才是时刻来源、限制说明、起飞到达、直连核对和航点列表。定位航点成功会把面板展开。
 
-选点仍回填 ENU 米（`MapBridge.setPick` 不变）。主地图点击先得到经纬度，再 `lngLatToEnu`。若将来换成没有配准信息的离线底图，选点会提示「当前为离线底图，选点请在 ENU 示意中完成」。当前这份预置影像是配准过的，选点留在主地图。
+选点仍回填米制坐标（`MapBridge.setPick` 不变）。主地图点击先得到经纬度，再 `lngLatToEnu`。若将来换成没有配准信息的离线底图，选点会提示「当前为离线底图，请到示意页选点」。当前这份预置影像是配准过的，选点留在主地图。
 
 本段写入时，这台环境没有 DevEco / 模拟器，**没有**宣称 `hvigorw assembleHap` 已通过。能复跑的是 `node test/check.mjs`。
 
@@ -149,7 +151,7 @@ P0 需要在 AGC 开通地图服务，并在开通后重新申请调试 Profile�
 
 Network Kit 从 API 18 起默认允许明文；目标 SDK 26 可以用组件级配置关掉它。这里显式打开，是为了局域网里的 `http://` 调试。公网应改成 `https`。兼容版本 5.0.2(14) 早于这些字段，旧系统不读这份组件配置。
 
-权限：`ohos.permission.INTERNET`、`ohos.permission.GET_NETWORK_INFO`。后者只用来在首页显示当前是 Wi-Fi、蜂窝还是没有默认网络。
+权限：`ohos.permission.INTERNET`、`ohos.permission.GET_NETWORK_INFO`。首页不再单独显示网络类型。
 
 写下本节时那台机器没有装上命令行工具，当时**没有用 hvigor 编过这个配置**。2026-12-08 用户 Mac 上的未签名 `hvigorw assembleHap` 见《事实文档.md》当天记录。DevEco Studio 26.0.0 Release 打开后如果改写 `modelVersion` 或提示兼容版本字符串不合法，以 IDE 的修正为准，不要升到 26.0.1 Beta。
 

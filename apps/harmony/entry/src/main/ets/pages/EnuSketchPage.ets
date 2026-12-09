@@ -9,8 +9,6 @@ import { showNumber, showText } from '../model/show';
 import { GeoPolygon, LandingSite, RiskEvent, RiskSnapshot, RouteRecord, SceneDocument, Task } from '../model/types';
 import {
   brandPrimary,
-  demoBg,
-  demoText,
   inkPrimary,
   inkSecondary,
   radiusChip,
@@ -21,7 +19,6 @@ import {
   typeTitle
 } from '../theme/DesignTokens';
 import { EnuSketchCanvas } from '../view/EnuSketchCanvas';
-import { HonestyTag } from '../view/HonestyTag';
 
 interface SketchParams {
   taskId?: string;
@@ -37,7 +34,7 @@ struct EnuSketchPage {
   @State zoomEpoch: number = 0;
   @State zoomOp: number = 0;
   @State focusEpoch: number = 0;
-  @State detailText: string = '局部示意。点击限制区、备降点或下方条目查看详情。所有几何均为场景数据，不代表法定空域。';
+  @State detailText: string = '';
   @State pickTarget: string = '';
   @State taskId: string = '';
   @State pageVisible: boolean = false;
@@ -79,7 +76,7 @@ struct EnuSketchPage {
           .onClick(() => {
             router.back();
           })
-        Text('ENU 示意')
+        Text('示意')
           .fontSize(typeTitle)
           .fontColor(inkPrimary)
           .margin({ left: 12 })
@@ -89,18 +86,11 @@ struct EnuSketchPage {
       .padding({ left: 16, right: 16 })
       .alignItems(VerticalAlign.Center)
 
-      Row() {
-        HonestyTag({ text: '局部 ENU 示意 · 非地理底图', kind: 'demo' })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, bottom: 8 })
-
-      Text('示意/调试视图。不是街道或卫星底图，也不能当作主地图。')
+      Text('示意画布，不是街道地图。')
         .width('100%')
         .fontSize(typeCaption)
-        .fontColor(demoText)
-        .backgroundColor(demoBg)
-        .padding({ left: 16, right: 16, top: 6, bottom: 6 })
+        .fontColor(inkSecondary)
+        .padding({ left: 16, right: 16, top: 4, bottom: 6 })
 
       Scroll() {
         Row({ space: 6 }) {
@@ -303,7 +293,7 @@ struct EnuSketchPage {
       MapFrameStore.scene = scene;
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意场景', err);
+      AlertStore.recordFromError('示意场景', err);
     });
     if (this.taskId.length === 0) {
       return;
@@ -312,7 +302,7 @@ struct EnuSketchPage {
       MapFrameStore.task = task;
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意任务', err);
+      AlertStore.recordFromError('示意任务', err);
     });
     source.getLatestSnapshot(this.taskId).then((snapshot: RiskSnapshot) => {
       MapFrameStore.snapshot = snapshot;
@@ -327,7 +317,7 @@ struct EnuSketchPage {
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
       if (!(err instanceof ApiError && err.status === 404)) {
-        AlertStore.recordFromError('ENU 示意快照', err);
+        AlertStore.recordFromError('示意快照', err);
       }
     });
     source.listRoutes(this.taskId).then((routes: RouteRecord[]) => {
@@ -346,7 +336,7 @@ struct EnuSketchPage {
       }
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意航线', err);
+      AlertStore.recordFromError('示意航线', err);
     });
   }
 }

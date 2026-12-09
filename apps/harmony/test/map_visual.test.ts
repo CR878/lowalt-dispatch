@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,14 +30,16 @@ assert(tokens.includes('typeCaption: number = 11'), 'caption 11');
 const mapPage = text('pages/MapPage.ets');
 assert(!mapPage.includes('Drone3DBackground'), 'map page does not mount the decorative 3d background');
 assert(!mapPage.includes('#E7EEEA'), 'map page does not use the gray ENU canvas as the main view');
-assert(mapPage.includes('显示锚点叠加 · 非测绘配准'), 'anchor honesty label');
-assert(mapPage.includes('离线底图 · 演示用'), 'offline basemap label');
-assert(mapPage.includes('规划演练 · 未下发'), 'rehearsal title');
-assert(mapPage.includes('不是实时遥测，也不会下发。'), 'rehearsal honesty sentence');
+assert(!mapPage.includes('显示锚点叠加 · 非测绘配准'), 'anchor jargon removed from the map page');
+assert(!mapPage.includes('离线底图 · 演示用'), 'offline demo tag removed from the map page');
+assert(!mapPage.includes('规划演练 · 未下发'), 'rehearsal banner removed from the map page');
+assert(!mapPage.includes('不是实时遥测，也不会下发。'), 'rehearsal honesty sentence removed');
 assert(mapPage.includes('drillDetailOpen: boolean = false'), 'drill details start collapsed');
-assert(mapPage.includes("kind: 'simulation'"), 'simulation tag uses the honesty kind');
-assert(mapPage.includes('当前为离线底图，选点请在 ENU 示意中完成'), 'unregistered pick fallback copy');
-assert(mapPage.includes('pages/EnuSketchPage'), 'ENU sketch entry');
+assert(mapPage.includes('暂无可演练的航线'), 'empty route copy is plain');
+assert(mapPage.includes('当前为离线底图，请到示意页选点'), 'unregistered pick fallback copy');
+assert(mapPage.includes('© OpenStreetMap contributors'), 'street credit remains');
+assert(mapPage.includes('© EOX'), 'satellite credit remains');
+assert(mapPage.includes('pages/EnuSketchPage'), 'sketch entry');
 assert(mapPage.includes('GeoMapView'), 'P0 map view');
 assert(mapPage.includes('WebGeoMap'), 'P1 web map');
 assert(mapPage.includes('EnuSketchCanvas'), 'P2 offline canvas');
@@ -46,12 +48,14 @@ assert(!mapPage.includes('dispatch_enabled: true'), 'map page does not enable di
 assert(!mapPage.includes('operationally_approved: true'), 'map page does not approve operations');
 
 const sketch = text('pages/EnuSketchPage.ets');
-assert(sketch.includes('局部 ENU 示意 · 非地理底图'), 'ENU page honesty label');
-assert(sketch.includes('showBasemap: false'), 'ENU page is the secondary sketch');
+assert(!sketch.includes('局部 ENU 示意 · 非地理底图'), 'sketch page drops the ENU honesty label');
+assert(sketch.includes('示意画布，不是街道地图。'), 'sketch page keeps a plain note');
+assert(sketch.includes('showBasemap: false'), 'sketch page is the secondary canvas');
 assert(sketch.includes('北 +Y · ENU 米') === false, 'north label lives in the canvas, not duplicated as a page title');
 
 const canvas = text('view/EnuSketchCanvas.ets');
-assert(canvas.includes('北 +Y · ENU 米'), 'sketch canvas keeps the ENU north label');
+assert(canvas.includes("fillText('北'"), 'sketch canvas keeps a north label');
+assert(!canvas.includes('ENU 米'), 'sketch canvas drops the ENU axis caption');
 assert(canvas.includes('geomap/street.png'), 'offline street image');
 assert(canvas.includes('geomap/satellite.jpg'), 'offline satellite image');
 assert(canvas.includes("showBasemap ? '#00000000' : mapCanvas"), 'gray fill only in sketch mode');
@@ -75,7 +79,13 @@ assert(!enu.includes('113.9') && !enu.includes('22.5'), 'anchor is not rewritten
 const index = text('pages/Index.ets');
 assert(index.includes('borderRadius(16)'), 'home entries are rounded rectangles');
 assert(!index.includes('borderRadius(36)'), 'home entries are no longer pills');
-assert(index.includes('街道 / 卫星底图 · 仿真叠层'), 'home map entry describes the geographic basemap');
+assert(index.includes('街道与卫星'), 'home map entry uses plain copy');
+assert(index.includes('仿真演示'), 'home keeps the single demo label');
+assert(index.includes("url: 'pages/MapPage'"), 'map entry opens the scene map');
+assert(index.includes("url: 'pages/ShenzhenPage'"), 'shenzhen entry opens its page');
+assert(!index.includes('不可用'), 'home has no unavailable badge');
+assert(!index.includes('FlySafe'), 'home drops the flysafe entry');
+assert(!index.includes('一期 · 鸿蒙'), 'home drops the phase badge');
 assert(!index.includes('fontSize(9)') && !index.includes('fontSize(10)'), 'home page drops 9/10 vp type');
 
 const detail = text('pages/TaskDetailPage.ets');
@@ -86,11 +96,42 @@ assert(detail.includes('#2F4A5C'), '在地图看 uses the secondary action color
 const agent = text('pages/AgentPage.ets');
 assert(agent.includes("url: 'pages/MapPage'"), 'assistant preview still opens MapPage');
 assert(agent.includes('演示 · dispatch_enabled=false'), 'assistant keeps the demo context line');
+assert(!agent.includes('尚未接入'), 'assistant does not list missing capabilities');
 assert(!agent.includes('fontSize(9)') && !agent.includes('fontSize(10)'), 'assistant drops 9/10 vp type');
 
-const banner = text('view/HonestyBanner.ets');
-assert(banner.includes("kind: 'simulation'"), 'banner simulation tag');
-assert(banner.includes('不下发飞控指令'), 'banner keeps the no-dispatch sentence');
+const topBar = text('view/TopBar.ets');
+assert(!topBar.includes('Banner('), 'top bar does not mount the mock banner');
+assert(!topBar.includes('ENU示意'), 'sketch entry is not labeled ENU');
+assert(topBar.includes('示意'), 'sketch entry remains');
+
+function walkEts(dir, found) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    let nested = [];
+    try {
+      nested = readdirSync(full);
+    } catch (_err) {
+      if (name.endsWith('.ets')) {
+        found.push(full);
+      }
+      continue;
+    }
+    if (nested.length >= 0) {
+      walkEts(full, found);
+    }
+  }
+}
+
+const etsFiles = [];
+walkEts(ets, etsFiles);
+let demoLabels = 0;
+for (let i = 0; i < etsFiles.length; i++) {
+  const body = readFileSync(etsFiles[i], 'utf8');
+  const hits = body.split('仿真演示').length - 1;
+  demoLabels += hits;
+  assert(!body.includes('MOCK'), 'no MOCK label in ' + etsFiles[i]);
+}
+assert(demoLabels === 1, 'the app keeps one 仿真演示 label');
 
 const pages = readFileSync(join(root, '../entry/src/main/resources/base/profile/main_pages.json'), 'utf8');
 assert(pages.includes('pages/EnuSketchPage'), 'ENU page is registered');

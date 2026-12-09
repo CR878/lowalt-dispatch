@@ -370,7 +370,7 @@ struct TaskCreatePage {
         .margin({ left: 8 })
     }
     .margin({ top: 10 })
-    Text('坐标是局部 ENU 米，不是经纬度。默认起终点与接口文档示例相同。')
+    Text('坐标单位是米，不是经纬度。默认起终点与示例相同。')
       .fontSize(12)
       .fontColor('#6B7873')
       .margin({ top: 8 })

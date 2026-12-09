@@ -145,14 +145,10 @@ struct TaskDetailPage {
                   params: { taskId: this.taskId, routeId: this.selectedRouteId }
                 });
               })
-            Text('重新规划只请求 POST /plan，不会下发执行指令。')
+            Text('重新规划不会下发飞行指令。')
               .fontSize(12)
               .fontColor('#D9ECF5')
               .margin({ top: 8 })
-            Text('地图上的航线时序是规划演练 · 未下发，不是实时遥测。')
-              .fontSize(12)
-              .fontColor('#D9ECF5')
-              .margin({ top: 4 })
           }
           .width('100%')
           .padding(16)

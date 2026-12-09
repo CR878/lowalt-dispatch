@@ -134,7 +134,7 @@ struct SettingsPage {
                       this.mode = 'mock';
                     }
                   })
-                Text('Mock 示例')
+                Text('本地示例')
                   .margin({ left: 8 })
               }
               .margin({ top: 8 })
@@ -168,7 +168,7 @@ struct SettingsPage {
                   this.apiBase = value;
                 })
 
-              Text('测试连接会请求这个地址的 GET /health，跟当前是 Mock 还是真实接口无关。')
+              Text('测试连接会请求这个地址的健康检查，跟上面选哪一项无关。')
                 .fontSize(13)
                 .fontColor('#3D4A45')
                 .margin({ top: 8 })

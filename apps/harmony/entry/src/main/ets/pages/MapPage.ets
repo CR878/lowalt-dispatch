@@ -58,7 +58,6 @@ import {
 } from '../theme/DesignTokens';
 import { EnuSketchCanvas } from '../view/EnuSketchCanvas';
 import { GeoMapView } from '../view/GeoMapView';
-import { HonestyTag } from '../view/HonestyTag';
 import { TopBar } from '../view/TopBar';
 import { WebGeoMap } from '../view/WebGeoMap';
 
@@ -73,7 +72,7 @@ interface MapParams {
 struct MapPage {
   @State errorText: string = '';
   @State summary: string = '正在读取场景…';
-  @State detailText: string = '点击限制区、备降点或下方条目查看详情。所有几何均为场景数据，不代表法定空域。';
+  @State detailText: string = '';
   @State selectedZoneId: string = '';
   @State selectedSiteId: string = '';
   @State selectedRouteId: string = '';
@@ -294,7 +293,7 @@ struct MapPage {
     const x = MapFrameStore.readTapX();
     const y = MapFrameStore.readTapY();
     if (this.pickTarget.length > 0 && this.shownTier === 'p2' && !OFFLINE_IMAGE_REGISTERED) {
-      this.detailText = '当前为离线底图，选点请在 ENU 示意中完成';
+      this.detailText = '当前为离线底图，请到示意页选点';
       return;
     }
     if (this.pickTarget.length > 0) {
@@ -335,15 +334,15 @@ struct MapPage {
     const source = Repository.get();
     source.getScene('v0').then((scene: SceneDocument) => {
       this.sceneDoc = scene;
-      this.summary = '障碍 ' + String(scene.counts.obstacles) + ' · 限制区 ' +
-        String(scene.counts.restriction_zones) + ' · 备降点 ' + String(scene.counts.landing_sites);
+      this.summary = String(scene.counts.obstacles) + ' · ' +
+        String(scene.counts.restriction_zones) + ' · ' + String(scene.counts.landing_sites);
       this.publish('fit');
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('地图场景', err);
     });
     if (this.taskId.length === 0) {
       if (this.previewDoc !== null) {
-        this.summary = 'Agent 几何预览 · ' + String(this.previewDoc.waypoint_count) + ' 航点 · 未下发';
+        this.summary = '预览 · ' + String(this.previewDoc.waypoint_count) + ' 个航点';
         this.loadInsight();
       } else if (DrillSession.current().profile === null) {
         this.loadInsight();
@@ -462,11 +461,11 @@ struct MapPage {
           point: [snapshot.evidence.point[0], snapshot.evidence.point[1]],
           label: '航点 ' + String(snapshot.evidence.waypoint) + ' · 规划演练'
         };
-        this.detailText = '规划演练 · 未下发\n航点 ' + String(snapshot.evidence.waypoint) + '\n' +
+        this.detailText = '航点 ' + String(snapshot.evidence.waypoint) + '\n' +
           snapshot.evidence.reason + '\n' + snapshot.evidence.basis;
       } else {
-        this.detailText = '规划演练 · 未下发\n航点 ' + String(snapshot.evidence.waypoint) +
-          '\n坐标不在局部 ENU 草图内，本期不落图。\n' + snapshot.evidence.reason + '\n' + snapshot.evidence.basis;
+        this.detailText = '航点 ' + String(snapshot.evidence.waypoint) +
+          '\n这个航点不在图上。\n' + snapshot.evidence.reason + '\n' + snapshot.evidence.basis;
       }
     }
     if (this.drillPlaying) {
@@ -498,7 +497,7 @@ struct MapPage {
     const token = this.insightToken + 1;
     this.insightToken = token;
     if (request === null) {
-      this.failInsight(token, routeId, taskId, '没有可演练的局部 ENU 航线。');
+      this.failInsight(token, routeId, taskId, '暂无可演练的航线');
       return;
     }
     const body = request;
@@ -508,7 +507,7 @@ struct MapPage {
       this.applyLocalInsight(token, routeId, taskId, body);
       return;
     }
-    this.drillMessage = '正在读取规划演练…';
+    this.drillMessage = '正在读取航线…';
     let client: AssistantClient;
     try {
       client = new AssistantClient(settings.assistantBase);
@@ -697,7 +696,7 @@ struct MapPage {
       return '';
     }
     const sample = sampleDrill(profile, this.drillSeconds);
-    let place = '坐标不在 ENU 草图内';
+    let place = '不在图内';
     let geo = '显示坐标';
     if (profile.frame === 'ENU' && sample.point !== null) {
       place = 'E ' + oneDecimal(sample.point[0]) + ' / N ' + oneDecimal(sample.point[1]) + ' m';
@@ -729,9 +728,6 @@ struct MapPage {
           .fontWeight(FontWeight.Medium)
           .fontColor(inkPrimary)
           .layoutWeight(1)
-        HonestyTag({ text: '规划演练 · 未下发', kind: 'rehearsal' })
-        HonestyTag({ text: '仿真', kind: 'simulation' })
-          .margin({ left: 6 })
         Text(this.drillDetailOpen ? '收起' : '详情')
           .fontSize(typeCaption)
           .fontColor(brandPrimary)
@@ -746,13 +742,8 @@ struct MapPage {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      Text('不是实时遥测，也不会下发。')
-        .width('100%')
-        .fontSize(typeCaption)
-        .fontColor(inkSecondary)
-
       if (this.drillProfile === null) {
-        Text(this.drillMessage.length === 0 ? '正在读取规划演练…' : this.drillMessage)
+        Text(this.drillMessage.length === 0 ? '正在读取航线…' : this.drillMessage)
           .width('100%')
           .fontSize(typeBodySm)
           .fontColor(inkSecondary)
@@ -1060,43 +1051,6 @@ struct MapPage {
             this.layerButton('备降点', 'sites')
             this.layerButton('航线', 'routes')
             this.layerButton('标注', 'labels')
-            if (this.sceneDoc !== null) {
-              ForEach(this.sceneDoc.restriction_zones, (zone: GeoPolygon) => {
-                Button(zone.id + (this.isActive(zone.id) ? ' · 生效' : ''))
-                  .height(touchMin)
-                  .fontSize(typeCaption)
-                  .backgroundColor(this.selectedZoneId === zone.id ? '#C43E3E' : surfaceCard)
-                  .fontColor(this.selectedZoneId === zone.id ? '#FFFFFF' : inkSecondary)
-                  .onClick(() => {
-                    this.selectZone(zone);
-                  })
-              }, (zone: GeoPolygon) => zone.id)
-              ForEach(this.sceneDoc.landing_sites, (site: LandingSite) => {
-                Button(site.site_id)
-                  .height(touchMin)
-                  .fontSize(typeCaption)
-                  .backgroundColor(this.selectedSiteId === site.site_id ? brandPrimary : surfaceCard)
-                  .fontColor(this.selectedSiteId === site.site_id ? '#FFFFFF' : inkSecondary)
-                  .onClick(() => {
-                    this.selectSite(site);
-                  })
-              }, (site: LandingSite) => site.site_id)
-            }
-            ForEach(this.routes, (route: RouteRecord) => {
-              Button(route.plan_version + ' · ' + (route.found ? '有航线' : '无解'))
-                .height(touchMin)
-                .fontSize(typeCaption)
-                .backgroundColor(this.selectedRouteId === route.route_id ? brandPrimary : surfaceCard)
-                .fontColor(this.selectedRouteId === route.route_id ? '#FFFFFF' : inkSecondary)
-                .onClick(() => {
-                  this.routeDoc = route;
-                  this.selectedRouteId = route.route_id;
-                  this.detailText = route.route_id + ' · ' + route.algorithm + '\n长度：' + showNumber(route.length_m) +
-                    ' m\n快照：' + route.snapshot_id + '\n余量：' + route.margin_status + '；' + route.margin_detail;
-                  this.publish('overlay');
-                  this.loadInsight();
-                })
-            }, (route: RouteRecord) => route.route_id)
           }
           .padding({ left: 12, right: 12 })
         }
@@ -1104,6 +1058,44 @@ struct MapPage {
         .height(touchMin)
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
+        if ((this.sceneDoc !== null && this.sceneDoc.landing_sites.length > 0) || this.routes.length > 0) {
+          Scroll() {
+            Row({ space: 6 }) {
+              if (this.sceneDoc !== null) {
+                ForEach(this.sceneDoc.landing_sites, (site: LandingSite) => {
+                  Button(site.site_id)
+                    .height(touchMin)
+                    .fontSize(typeCaption)
+                    .backgroundColor(this.selectedSiteId === site.site_id ? brandPrimary : surfaceCard)
+                    .fontColor(this.selectedSiteId === site.site_id ? '#FFFFFF' : inkSecondary)
+                    .onClick(() => {
+                      this.selectSite(site);
+                    })
+                }, (site: LandingSite) => site.site_id)
+              }
+              ForEach(this.routes, (route: RouteRecord) => {
+                Button(route.plan_version + ' · ' + (route.found ? '有航线' : '无解'))
+                  .height(touchMin)
+                  .fontSize(typeCaption)
+                  .backgroundColor(this.selectedRouteId === route.route_id ? brandPrimary : surfaceCard)
+                  .fontColor(this.selectedRouteId === route.route_id ? '#FFFFFF' : inkSecondary)
+                  .onClick(() => {
+                    this.routeDoc = route;
+                    this.selectedRouteId = route.route_id;
+                    this.detailText = route.route_id + ' · ' + route.algorithm + '\n长度：' + showNumber(route.length_m) +
+                      ' m\n快照：' + route.snapshot_id + '\n余量：' + route.margin_status + '；' + route.margin_detail;
+                    this.publish('overlay');
+                    this.loadInsight();
+                  })
+              }, (route: RouteRecord) => route.route_id)
+            }
+            .padding({ left: 12, right: 12 })
+          }
+          .width('100%')
+          .height(touchMin)
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+        }
 
         Row() {
           Blank()
@@ -1146,19 +1138,11 @@ struct MapPage {
         }
 
         Column() {
-          Row({ space: 6 }) {
-            HonestyTag({ text: '显示锚点叠加 · 非测绘配准', kind: 'demo' })
-            if (this.shownTier === 'p2') {
-              HonestyTag({ text: '离线底图 · 演示用', kind: 'unavailable' })
-            }
-          }
-          .width('100%')
-          .padding({ left: 12, right: 12 })
           Text(this.creditLine())
             .width('100%')
-            .fontSize(typeCaption)
+            .fontSize(9)
             .fontColor(inkSecondary)
-            .margin({ left: 12, top: 4, bottom: 4 })
+            .margin({ left: 12, top: 2, bottom: 2 })
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)
@@ -1169,12 +1153,12 @@ struct MapPage {
         } else {
           Column() {
             if (!OFFLINE_IMAGE_REGISTERED && this.shownTier === 'p2') {
-              Text('当前为离线底图，选点请在 ENU 示意中完成')
+              Text('当前为离线底图，请到示意页选点')
                 .width('100%')
                 .fontSize(typeBodySm)
                 .fontColor('#7A4E00')
                 .margin({ bottom: 6 })
-              Button('到 ENU 示意选点')
+              Button('到示意页选点')
                 .width('100%')
                 .height(touchMin)
                 .backgroundColor(actionSecondary)
@@ -1230,7 +1214,7 @@ struct MapPage {
 
   private pickLine(): string {
     if (!this.hasPick) {
-      return '在地图上点选，回填的是 ENU 米。';
+      return '在地图上点选。';
     }
     return 'E ' + oneDecimal(this.pickedX) + ' m / N ' + oneDecimal(this.pickedY) + ' m';
   }

@@ -252,7 +252,7 @@ export struct EnuSketchCanvas {
       this.paintGrid();
       ctx.fillStyle = '#1C2B26';
       ctx.font = '11px sans-serif';
-      ctx.fillText('北 +Y · ENU 米', 12, 18);
+      ctx.fillText('北', 12, 18);
     }
     const scene = MapFrameStore.scene;
     if (scene !== null) {

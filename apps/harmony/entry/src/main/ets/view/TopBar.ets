@@ -13,7 +13,6 @@ import {
   typeCaption,
   typeTitle
 } from '../theme/DesignTokens';
-import { Banner } from './Banner';
 
 @Component
 export struct TopBar {
@@ -27,7 +26,6 @@ export struct TopBar {
 
   build() {
     Column() {
-      Banner()
       Row() {
         if (this.showBack) {
           Text('返回')
@@ -105,7 +103,7 @@ export struct TopBar {
       .alignItems(VerticalAlign.Center)
       .margin({ right: 8 })
 
-      Text('ENU示意')
+      Text('示意')
         .fontSize(typeCaption)
         .fontColor(brandPrimary)
         .height(touchMin)

@@ -929,8 +929,8 @@ struct AgentPage {
         if (message.result.clarification !== null) {
           this.clarificationView(message.result.clarification)
         }
-        Text((message.result.provider === 'maas' ? 'MODEL + TOOLS' : 'LOCAL RULES') + ' · ' +
-          message.result.turn_id.slice(0, 8) + ' · 仿真 · 下发关闭')
+        Text((message.result.provider === 'maas' ? '模型' : '本地') + ' · ' +
+          message.result.turn_id.slice(0, 8))
           .width('100%')
           .fontSize(11)
           .fontColor('#52655E')
@@ -1088,14 +1088,6 @@ struct AgentPage {
                 .padding(10)
                 .margin({ top: 10 })
                 .backgroundColor('#E6F7F0')
-                .borderRadius(8)
-              Text('尚未接入：\n' + (this.capabilities === null ? '—' : this.capabilities.pending.join('\n')))
-                .width('100%')
-                .fontSize(11)
-                .lineHeight(17)
-                .padding(10)
-                .margin({ top: 8 })
-                .backgroundColor('#FFF4D6')
                 .borderRadius(8)
               Text('可试：从医疗物资中转站到北区应急中心，配送 1 公斤药品。\n所有工具结果都显示来源；重要操作必须确认。')
                 .width('100%')
