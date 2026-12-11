@@ -31,13 +31,17 @@ struct SettingsPage {
   }
 
   private save(): void {
+    const previous = SettingsStore.load();
     const settings = new AppSettings();
     settings.mode = this.mode === 'http' ? 'http' : 'mock';
     settings.apiBase = this.apiBase.trim().length === 0 ? DEFAULT_API_BASE : this.apiBase.trim();
     settings.assistantBase = this.assistantBase.trim().length === 0 ? DEFAULT_ASSISTANT_BASE : this.assistantBase.trim();
     settings.bg3dEnabled = this.bg3dEnabled;
+    const sourceChanged = previous.mode !== settings.mode || previous.apiBase !== settings.apiBase;
     SettingsStore.save(settings);
-    Repository.invalidate();
+    if (sourceChanged) {
+      Repository.invalidate();
+    }
     this.apiBase = settings.apiBase === DEFAULT_API_BASE ? '' : settings.apiBase;
     this.assistantBase = settings.assistantBase === DEFAULT_ASSISTANT_BASE ? '' : settings.assistantBase;
     this.errorText = '';

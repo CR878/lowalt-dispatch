@@ -968,13 +968,15 @@ struct MapPage {
               }, (row: WaypointTime) => String(row.waypoint))
             }
             .width('100%')
-            .padding({ bottom: 96 })
+            .padding({ bottom: 12 })
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .constraintSize({ maxHeight: 280 })
+          .height(160)
           .margin({ top: 4 })
+          .scrollable(ScrollDirection.Vertical)
           .scrollBar(BarState.Auto)
+          .clip(true)
         }
       }
     }
@@ -984,7 +986,8 @@ struct MapPage {
     .border({ width: { top: 1 }, color: hairline })
     .borderRadius({ topLeft: radiusCard, topRight: radiusCard })
     .alignItems(HorizontalAlign.Start)
-    .constraintSize({ maxHeight: this.drillDetailOpen ? '48%' : 250 })
+    .clip(true)
+    .constraintSize({ maxHeight: this.drillDetailOpen ? 440 : 250 })
   }
 
   @Builder

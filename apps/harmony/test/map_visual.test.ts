@@ -33,6 +33,8 @@ assert(!mapPage.includes('离线底图 · 演示用'), 'offline demo tag removed
 assert(!mapPage.includes('规划演练 · 未下发'), 'rehearsal banner removed from the map page');
 assert(!mapPage.includes('不是实时遥测，也不会下发。'), 'rehearsal honesty sentence removed');
 assert(mapPage.includes('drillDetailOpen: boolean = false'), 'drill details start collapsed');
+assert(mapPage.includes('.height(160)'), 'expanded waypoint list uses a fixed viewport');
+assert(!mapPage.includes('padding({ bottom: 96 })'), 'waypoint list does not pad an already full viewport');
 assert(mapPage.includes('障碍 '), 'map summary keeps an obstacle label');
 assert(mapPage.includes('禁飞区 '), 'map summary keeps a zone label');
 assert(mapPage.includes('备降点 '), 'map summary keeps a landing-site label');
@@ -98,6 +100,11 @@ assert(!index.includes('不可用'), 'home has no unavailable badge');
 assert(!index.includes('FlySafe'), 'home drops the flysafe entry');
 assert(!index.includes('一期 · 鸿蒙'), 'home drops the phase badge');
 assert(!index.includes('fontSize(9)') && !index.includes('fontSize(10)'), 'home page drops 9/10 vp type');
+
+const settings = text('pages/SettingsPage.ets');
+assert(settings.includes('sourceChanged'), 'saving settings can keep the current local tasks');
+assert(settings.includes('previous.mode !== settings.mode'), 'task source reloads only when the mode changes');
+assert(settings.includes('previous.apiBase !== settings.apiBase'), 'task source reloads when the API address changes');
 
 const detail = text('pages/TaskDetailPage.ets');
 assert(detail.includes("url: 'pages/MapPage'"), '在地图看 still opens MapPage');
