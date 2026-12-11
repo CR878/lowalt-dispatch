@@ -51,8 +51,8 @@ struct AlertsPage {
               }
               // rawfile/visual/empty_alerts.png：8×8 占位时显示线框，更大的正式图不再画线框。
               Image($rawfile('visual/empty_alerts.png'))
-                .width(160)
-                .height(120)
+                .width(200)
+                .height(200)
                 .objectFit(ImageFit.Contain)
                 .onComplete((event: LoadedPicture) => {
                   this.standIn = isWireframeStandIn(event.width, event.height);
@@ -61,8 +61,8 @@ struct AlertsPage {
                   this.standIn = true;
                 })
             }
-            .width(160)
-            .height(120)
+            .width(200)
+            .height(200)
             .clip(true)
             Text('还没有告警。')
               .fontSize(16)

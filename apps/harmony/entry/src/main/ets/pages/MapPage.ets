@@ -739,7 +739,7 @@ struct MapPage {
     Column() {
       Row() {
         Text('航线时序')
-          .fontSize(typeBody)
+          .fontSize(18)
           .fontWeight(FontWeight.Medium)
           .fontColor(inkPrimary)
           .layoutWeight(1)
@@ -1093,11 +1093,12 @@ struct MapPage {
             .padding({ left: 16, right: 16, top: 4, bottom: 4 })
         }
         Text(this.summary)
-          .width('100%')
           .fontSize(typeCaption)
           .fontColor(inkSecondary)
           .backgroundColor('#FFFFFF')
-          .padding({ left: 16, right: 16, top: 4, bottom: 4 })
+          .borderRadius(999)
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .margin({ left: 16, top: 4 })
           .maxLines(1)
         Scroll() {
           Row({ space: 6 }) {
@@ -1107,10 +1108,14 @@ struct MapPage {
             this.layerButton('航线', 'routes')
             this.layerButton('标注', 'labels')
           }
-          .padding({ left: 12, right: 12 })
+          .padding({ left: 8, right: 8 })
         }
-        .width('100%')
-        .height(touchMin)
+        .width('92%')
+        .height(touchMin + 8)
+        .margin({ left: 16, top: 8 })
+        .padding({ top: 4, bottom: 4 })
+        .backgroundColor('#FFFFFF')
+        .borderRadius(999)
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
         if ((this.sceneDoc !== null && this.sceneDoc.landing_sites.length > 0) || this.routes.length > 0) {

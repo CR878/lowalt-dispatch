@@ -104,10 +104,14 @@ struct EnuSketchPage {
               this.layerButton('航线', 'routes')
               this.layerButton('标注', 'labels')
             }
-            .padding({ left: 12, right: 12 })
+            .padding({ left: 8, right: 8 })
           }
-          .width('100%')
-          .height(touchMin)
+          .width('92%')
+          .height(touchMin + 8)
+          .margin({ top: 8, bottom: 8 })
+          .padding({ top: 4, bottom: 4 })
+          .backgroundColor('#FFFFFF')
+          .borderRadius(999)
           .scrollable(ScrollDirection.Horizontal)
           .scrollBar(BarState.Off)
 
@@ -129,6 +133,7 @@ struct EnuSketchPage {
         }
         .width('100%')
         .height('100%')
+        .alignItems(HorizontalAlign.Center)
 
         Column() {
           if (this.detailText.length > 0) {

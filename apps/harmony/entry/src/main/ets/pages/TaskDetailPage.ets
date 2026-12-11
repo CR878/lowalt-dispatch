@@ -164,7 +164,7 @@ struct TaskDetailPage {
               .margin({ top: 8 })
           }
           .width('100%')
-          .padding(16)
+          .padding({ left: 16, right: 16, top: 16, bottom: 56 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)

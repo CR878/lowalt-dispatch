@@ -1,77 +1,115 @@
+/**
+ * 线性图标。不用 Shape/Path 的 viewPort：那套坐标系不会按组件尺寸缩放，
+ * 任务和地图会被裁成小黑块，设置的齿痕缩在角落，再叠上一个正常大小的圆。
+ * 这里按画布的实际像素来画，四个图标互不重叠。
+ */
 @Component
 export struct LineIcon {
-  /** home | tasks | map | settings | gear | scene | alert */
+  /** home | tasks | map | settings | gear */
   @Prop kind: string = 'home';
   @Prop color: string = '#0B0F14';
-  /** 画出来的边长，单位 vp。路径本身画在 24×24 里，再缩放到这个尺寸。 */
   @Prop iconSize: number = 24;
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private context: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
 
   build() {
-    if (this.kind === 'settings' || this.kind === 'gear') {
-      this.gear()
-    } else {
-      this.strokeIcon()
-    }
-  }
-
-  @Builder
-  strokeIcon() {
-    Shape() {
-      Path()
-        .width(24)
-        .height(24)
-        .commands(this.commands())
-        .fill('#00000000')
-        .stroke(this.color)
-        .strokeWidth(2)
-        .strokeLineCap(LineCapStyle.Round)
-        .strokeLineJoin(LineJoinStyle.Round)
-    }
-    .width(this.iconSize)
-    .height(this.iconSize)
-    .viewPort({ x: 0, y: 0, width: 24, height: 24 })
-  }
-
-  @Builder
-  gear() {
-    Stack() {
-      Circle()
-        .width(this.iconSize * 0.42)
-        .height(this.iconSize * 0.42)
-        .fill('#00000000')
-        .stroke(this.color)
-        .strokeWidth(1.8)
-      Shape() {
-        Path()
-          .width(24)
-          .height(24)
-          .commands('M12 2.4 V6.2 M12 17.8 V21.6 M2.4 12 H6.2 M17.8 12 H21.6 M5.2 5.2 L7.8 7.8 M16.2 16.2 L18.8 18.8 M18.8 5.2 L16.2 7.8 M7.8 16.2 L5.2 18.8')
-          .fill('#00000000')
-          .stroke(this.color)
-          .strokeWidth(2)
-          .strokeLineCap(LineCapStyle.Round)
-      }
+    Canvas(this.context)
       .width(this.iconSize)
       .height(this.iconSize)
-      .viewPort({ x: 0, y: 0, width: 24, height: 24 })
-    }
-    .width(this.iconSize)
-    .height(this.iconSize)
+      .onReady(() => {
+        this.paint(this.iconSize);
+      })
+      .onAreaChange((_old: Area, area: Area) => {
+        const size = lengthPx(area.width);
+        if (size > 1) {
+          this.paint(size);
+        }
+      })
   }
 
-  private commands(): string {
+  private paint(size: number): void {
+    const ctx = this.context;
+    ctx.clearRect(0, 0, size, size);
+    ctx.strokeStyle = this.color;
+    ctx.lineWidth = Math.max(1.6, size * 0.08);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
     if (this.kind === 'tasks') {
-      return 'M7 3 H15 L19 7 V21 H7 Z M10 11 H16 M10 15 H16 M15 3 V7 H19';
+      this.traceTasks(ctx, size);
+    } else if (this.kind === 'map') {
+      this.traceMap(ctx, size);
+    } else if (this.kind === 'settings' || this.kind === 'gear') {
+      this.traceGear(ctx, size);
+    } else {
+      this.traceHome(ctx, size);
     }
-    if (this.kind === 'map') {
-      return 'M4 6 L9 4 L15 6 L20 4 V18 L15 20 L9 18 L4 20 Z M9 4 V18 M15 6 V20';
-    }
-    if (this.kind === 'scene') {
-      return 'M4 16 L12 6 L20 16 M8 16 V20 H16 V16';
-    }
-    if (this.kind === 'alert') {
-      return 'M12 4 V6 M7 10 H17 V15 L19 17 H5 L7 15 V10 M10 19 H14';
-    }
-    return 'M4 11 L12 4 L20 11 M7 11 V20 H17 V11';
+    ctx.stroke();
   }
+
+  private traceHome(ctx: CanvasRenderingContext2D, size: number): void {
+    ctx.moveTo(size * 0.18, size * 0.46);
+    ctx.lineTo(size * 0.50, size * 0.16);
+    ctx.lineTo(size * 0.82, size * 0.46);
+    ctx.moveTo(size * 0.30, size * 0.44);
+    ctx.lineTo(size * 0.30, size * 0.82);
+    ctx.lineTo(size * 0.70, size * 0.82);
+    ctx.lineTo(size * 0.70, size * 0.44);
+  }
+
+  private traceTasks(ctx: CanvasRenderingContext2D, size: number): void {
+    ctx.moveTo(size * 0.30, size * 0.16);
+    ctx.lineTo(size * 0.56, size * 0.16);
+    ctx.lineTo(size * 0.72, size * 0.32);
+    ctx.lineTo(size * 0.72, size * 0.84);
+    ctx.lineTo(size * 0.30, size * 0.84);
+    ctx.closePath();
+    ctx.moveTo(size * 0.56, size * 0.16);
+    ctx.lineTo(size * 0.56, size * 0.32);
+    ctx.lineTo(size * 0.72, size * 0.32);
+    ctx.moveTo(size * 0.40, size * 0.50);
+    ctx.lineTo(size * 0.62, size * 0.50);
+    ctx.moveTo(size * 0.40, size * 0.64);
+    ctx.lineTo(size * 0.62, size * 0.64);
+  }
+
+  private traceMap(ctx: CanvasRenderingContext2D, size: number): void {
+    ctx.moveTo(size * 0.16, size * 0.30);
+    ctx.lineTo(size * 0.38, size * 0.20);
+    ctx.lineTo(size * 0.38, size * 0.78);
+    ctx.lineTo(size * 0.16, size * 0.70);
+    ctx.closePath();
+    ctx.moveTo(size * 0.38, size * 0.20);
+    ctx.lineTo(size * 0.62, size * 0.30);
+    ctx.lineTo(size * 0.62, size * 0.86);
+    ctx.lineTo(size * 0.38, size * 0.78);
+    ctx.moveTo(size * 0.62, size * 0.30);
+    ctx.lineTo(size * 0.84, size * 0.22);
+    ctx.lineTo(size * 0.84, size * 0.74);
+    ctx.lineTo(size * 0.62, size * 0.86);
+  }
+
+  private traceGear(ctx: CanvasRenderingContext2D, size: number): void {
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    ctx.arc(cx, cy, size * 0.22, 0, Math.PI * 2);
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      ctx.moveTo(cx + Math.cos(angle) * size * 0.30, cy + Math.sin(angle) * size * 0.30);
+      ctx.lineTo(cx + Math.cos(angle) * size * 0.46, cy + Math.sin(angle) * size * 0.46);
+    }
+  }
+}
+
+function lengthPx(value: Length): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return 1;
 }

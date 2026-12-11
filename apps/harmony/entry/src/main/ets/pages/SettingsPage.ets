@@ -6,6 +6,7 @@ import { AppSettings, DEFAULT_API_BASE, DEFAULT_ASSISTANT_BASE, SettingsStore } 
 import { AssistantHealth } from '../model/assistant_types';
 import { Health } from '../model/types';
 import { BottomNav } from '../view/BottomNav';
+import { DroneThumb } from '../view/DroneArt';
 import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
@@ -125,14 +126,21 @@ struct SettingsPage {
         Scroll() {
           Column() {
             Column() {
-              Text('首页无人机画面')
-                .fontSize(16)
-                .fontWeight(FontWeight.Medium)
               Row() {
-                Text('在浅色天空上显示无人机。关掉后只留天空。')
-                  .fontSize(13)
-                  .fontColor('#5B6573')
-                  .layoutWeight(1)
+                DroneThumb({ box: 52 })
+                Column() {
+                  Text('首页无人机画面')
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#0B0F14')
+                  Text('在浅色天空上显示无人机。关掉后只留天空。')
+                    .fontSize(13)
+                    .fontColor('#5B6573')
+                    .margin({ top: 4 })
+                }
+                .layoutWeight(1)
+                .margin({ left: 12, right: 8 })
+                .alignItems(HorizontalAlign.Start)
                 Toggle({ type: ToggleType.Switch, isOn: this.bg3dEnabled })
                   .selectedColor('#E6FF3B')
                   .switchPointColor('#0B0F14')
@@ -142,7 +150,6 @@ struct SettingsPage {
                   })
               }
               .width('100%')
-              .margin({ top: 8 })
               .alignItems(VerticalAlign.Center)
             }
             .width('100%')

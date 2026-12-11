@@ -40,7 +40,22 @@ struct TaskListPage {
       Column() {
         TopBar({ title: '任务列表', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
-          List({ space: 10 }) {
+          List({ space: 12 }) {
+            ListItem() {
+              Column() {
+                Text('任务')
+                  .fontSize(28)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor('#0B0F14')
+                Text(this.tasks.length === 0 ? '还没有任务' : String(this.tasks.length) + ' 条')
+                  .fontSize(13)
+                  .fontColor('#5B6573')
+                  .margin({ top: 4 })
+              }
+              .width('100%')
+              .alignItems(HorizontalAlign.Start)
+              .margin({ bottom: 4 })
+            }
             if (this.errorText.length > 0) {
               ListItem() {
                 Text(this.errorText)
@@ -74,7 +89,7 @@ struct TaskListPage {
             ForEach(this.tasks, (task: Task) => {
               ListItem() {
                 Row() {
-                  DroneThumb({ box: 44 })
+                  DroneThumb({ box: 52 })
                   Column() {
                     Text(task.task_id)
                       .width('100%')

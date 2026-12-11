@@ -279,7 +279,7 @@ struct TaskCreatePage {
   stepPill(index: number, label: string) {
     Text(label)
       .layoutWeight(1)
-      .height(36)
+      .height(40)
       .textAlign(TextAlign.Center)
       .fontSize(13)
       .fontColor(this.step === index ? '#0B0F14' : '#5B6573')
