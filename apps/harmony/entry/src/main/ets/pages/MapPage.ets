@@ -708,8 +708,8 @@ struct MapPage {
       .layoutWeight(1)
       .height(touchMin)
       .fontSize(typeBodySm)
-      .fontColor(this.drillRate === rate ? '#FFFFFF' : inkSecondary)
-      .backgroundColor(this.drillRate === rate ? '#0B0F14' : surfaceCardMuted)
+      .fontColor(this.drillRate === rate ? brandInk : inkSecondary)
+      .backgroundColor(this.drillRate === rate ? brandPrimary : surfaceCardMuted)
       .borderRadius(radiusButton)
       .onClick(() => {
         this.setDrillRate(rate);
@@ -727,7 +727,7 @@ struct MapPage {
           .layoutWeight(1)
         Text(this.drillDetailOpen ? '收起' : '详情')
           .fontSize(typeCaption)
-          .fontColor(brandPrimary)
+          .fontColor(inkPrimary)
           .height(touchMin)
           .constraintSize({ minWidth: touchMin })
           .textAlign(TextAlign.Center)
@@ -1072,8 +1072,8 @@ struct MapPage {
                   Button(site.site_id)
                     .height(touchMin)
                     .fontSize(typeCaption)
-                    .backgroundColor(this.selectedSiteId === site.site_id ? '#0B0F14' : '#FFFFFF')
-                    .fontColor(this.selectedSiteId === site.site_id ? '#FFFFFF' : inkSecondary)
+                    .backgroundColor(this.selectedSiteId === site.site_id ? brandPrimary : '#FFFFFF')
+                    .fontColor(this.selectedSiteId === site.site_id ? brandInk : inkSecondary)
                     .borderRadius(radiusChip)
                     .onClick(() => {
                       this.selectSite(site);

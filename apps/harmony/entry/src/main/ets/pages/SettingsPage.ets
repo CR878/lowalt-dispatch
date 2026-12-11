@@ -101,7 +101,7 @@ struct SettingsPage {
               Row() {
                 Text('开启 CR30 旋转与零件循环拆解背景')
                   .fontSize(13)
-                  .fontColor('#3D4A45')
+                  .fontColor('#5B6573')
                   .layoutWeight(1)
                 Toggle({ type: ToggleType.Switch, isOn: this.bg3dEnabled })
                   .onChange((isOn: boolean) => {
@@ -157,7 +157,7 @@ struct SettingsPage {
                 .margin({ top: 16 })
               Text('填手机实际能访问的地址。留空则用默认地址。')
                 .fontSize(13)
-                .fontColor('#3D4A45')
+                .fontColor('#5B6573')
                 .margin({ top: 4 })
               TextInput({ text: this.apiBase, placeholder: '默认地址' })
                 .width('100%')
@@ -170,7 +170,7 @@ struct SettingsPage {
 
               Text('测试连接只检查这个地址能不能打开，不代表已经在飞。')
                 .fontSize(13)
-                .fontColor('#3D4A45')
+                .fontColor('#5B6573')
                 .margin({ top: 8 })
 
               Button(this.testing ? '正在测试…' : '测试连接')
@@ -190,7 +190,7 @@ struct SettingsPage {
                 .margin({ top: 18 })
               Text('调度助手单独使用这个地址。连上不代表云端模型已开通。')
                 .fontSize(13)
-                .fontColor('#3D4A45')
+                .fontColor('#5B6573')
                 .margin({ top: 4 })
               TextInput({ text: this.assistantBase, placeholder: '默认地址' })
                 .width('100%')
@@ -235,7 +235,7 @@ struct SettingsPage {
               }
               Text('保存后，首页、任务和地图都会改用所选数据源。测试连接只访问上面的地址。')
                 .fontSize(12)
-                .fontColor('#6B7873')
+                .fontColor('#5B6573')
                 .margin({ top: 16 })
             }
             .width('100%')

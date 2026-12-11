@@ -71,7 +71,7 @@ struct EnuSketchPage {
       Row() {
         Text('返回')
           .fontSize(16)
-          .fontColor(brandPrimary)
+          .fontColor(inkPrimary)
           .height(touchMin)
           .onClick(() => {
             router.back();

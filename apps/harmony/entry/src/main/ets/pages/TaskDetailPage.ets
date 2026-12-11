@@ -199,7 +199,7 @@ struct TaskDetailPage {
           .margin({ top: 4 })
         Text(showText(this.task.provenance.uncertainty_note))
           .fontSize(12)
-          .fontColor('#5C6B66')
+          .fontColor('#5B6573')
           .margin({ top: 2 })
       }
     }
@@ -222,7 +222,7 @@ struct TaskDetailPage {
       if (this.snapshotNote.length > 0) {
         Text(this.snapshotNote)
           .fontSize(13)
-          .fontColor('#5C6B66')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       if (this.snapshot !== null) {
@@ -237,7 +237,7 @@ struct TaskDetailPage {
           .margin({ top: 2 })
         Text(showText(this.snapshot.note))
           .fontSize(12)
-          .fontColor('#5C6B66')
+          .fontColor('#5B6573')
           .margin({ top: 4 })
         ForEach(this.snapshot.events, (event: RiskEvent) => {
           Text(event.event_id + ' · ' + event.kind + ' · ' + showText(event.zone_id))
@@ -270,7 +270,7 @@ struct TaskDetailPage {
       if (this.routes.length === 0) {
         Text('还没有航线。')
           .fontSize(13)
-          .fontColor('#5C6B66')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       ForEach(this.routes, (route: RouteRecord) => {
@@ -290,7 +290,7 @@ struct TaskDetailPage {
         .width('100%')
         .padding(8)
         .margin({ top: 8 })
-        .backgroundColor(this.selectedRouteId === route.route_id ? '#E7F4EF' : '#F7F8F7')
+        .backgroundColor(this.selectedRouteId === route.route_id ? '#E6FF3B' : '#F3F6FA')
         .borderRadius(8)
         .alignItems(HorizontalAlign.Start)
         .onClick(() => {
@@ -318,7 +318,7 @@ struct TaskDetailPage {
       if (this.marginView === null) {
         Text('选择一条航线后显示。没有航线时这里是空的。')
           .fontSize(13)
-          .fontColor('#5C6B66')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       } else {
         Text('status：' + this.marginView.status)
