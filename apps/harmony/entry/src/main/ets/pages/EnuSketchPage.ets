@@ -132,13 +132,15 @@ struct EnuSketchPage {
         .padding(10)
 
       Row({ space: 8 }) {
-        Button('缩小').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(-1); })
-        Button('放大').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(1); })
-        Button('全览').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(2); })
+        Button('缩小').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(-1); })
+        Button('放大').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(1); })
+        Button('全览').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(2); })
         if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
           Button('确认选点并返回')
             .height(touchMin)
+            .fontColor('#0B0F14')
             .backgroundColor(brandPrimary)
+            .borderRadius(999)
             .onClick(() => {
               MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
               router.back();
@@ -150,7 +152,7 @@ struct EnuSketchPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F4F7F6')
+    .backgroundColor('#F3F6FA')
   }
 
   @Builder
@@ -160,7 +162,8 @@ struct EnuSketchPage {
       .fontSize(typeBodySm)
       .borderRadius(radiusChip)
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkPrimary)
-      .backgroundColor(this.layerOn(key) ? brandPrimary : surfaceCard)
+      .backgroundColor(this.layerOn(key) ? '#0B0F14' : '#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
       .onClick(() => {
         this.toggleLayer(key);
       })

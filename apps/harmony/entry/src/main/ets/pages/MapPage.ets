@@ -43,12 +43,15 @@ import {
   Task
 } from '../model/types';
 import {
-  actionSecondary,
+  brandInk,
   brandPrimary,
+  hairline,
   inkPrimary,
   inkSecondary,
+  pageBg,
+  radiusButton,
+  radiusCard,
   radiusChip,
-  radiusPanel,
   surfaceCard,
   surfaceCardMuted,
   touchMin,
@@ -706,7 +709,8 @@ struct MapPage {
       .height(touchMin)
       .fontSize(typeBodySm)
       .fontColor(this.drillRate === rate ? '#FFFFFF' : inkSecondary)
-      .backgroundColor(this.drillRate === rate ? brandPrimary : surfaceCardMuted)
+      .backgroundColor(this.drillRate === rate ? '#0B0F14' : surfaceCardMuted)
+      .borderRadius(radiusButton)
       .onClick(() => {
         this.setDrillRate(rate);
       })
@@ -752,7 +756,9 @@ struct MapPage {
             .layoutWeight(1)
             .height(touchMin)
             .fontSize(typeBody)
+            .fontColor(brandInk)
             .backgroundColor(brandPrimary)
+            .borderRadius(radiusButton)
             .onClick(() => {
               this.toggleDrill();
             })
@@ -760,7 +766,10 @@ struct MapPage {
             .layoutWeight(1)
             .height(touchMin)
             .fontSize(typeBody)
-            .backgroundColor(actionSecondary)
+            .fontColor(inkPrimary)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: hairline })
+            .borderRadius(radiusButton)
             .onClick(() => {
               this.resetDrill();
             })
@@ -875,7 +884,10 @@ struct MapPage {
                   Button('定位航点 ' + String(row.waypoint))
                     .height(touchMin)
                     .fontSize(typeCaption)
-                    .backgroundColor(actionSecondary)
+                    .fontColor(inkPrimary)
+                    .backgroundColor('#FFFFFF')
+                    .border({ width: 1, color: hairline })
+                    .borderRadius(radiusButton)
                     .onClick(() => {
                       this.locateWaypoint(row.waypoint);
                     })
@@ -896,8 +908,9 @@ struct MapPage {
     }
     .width('100%')
     .padding({ left: 16, right: 16, top: 10, bottom: 16 })
-    .backgroundColor('#F7FBFA')
-    .borderRadius({ topLeft: radiusPanel, topRight: radiusPanel })
+    .backgroundColor('#FFFFFF')
+    .border({ width: { top: 1 }, color: hairline })
+    .borderRadius({ topLeft: radiusCard, topRight: radiusCard })
     .alignItems(HorizontalAlign.Start)
     .constraintSize({ maxHeight: this.drillDetailOpen ? '48%' : 250 })
   }
@@ -909,7 +922,8 @@ struct MapPage {
       .fontSize(typeCaption)
       .borderRadius(radiusChip)
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkSecondary)
-      .backgroundColor(this.layerOn(key) ? brandPrimary : surfaceCard)
+      .backgroundColor(this.layerOn(key) ? '#0B0F14' : '#FFFFFF')
+      .border({ width: 1, color: this.layerOn(key) ? '#0B0F14' : hairline })
       .onClick(() => {
         if (key === 'obstacles') {
           this.showObstacles = !this.showObstacles;
@@ -1033,7 +1047,7 @@ struct MapPage {
           .width('100%')
           .fontSize(typeCaption)
           .fontColor(inkSecondary)
-          .backgroundColor('#F5FFFFFF')
+          .backgroundColor('#FFFFFF')
           .padding({ left: 16, right: 16, top: 4, bottom: 4 })
           .maxLines(1)
         Scroll() {
@@ -1058,8 +1072,9 @@ struct MapPage {
                   Button(site.site_id)
                     .height(touchMin)
                     .fontSize(typeCaption)
-                    .backgroundColor(this.selectedSiteId === site.site_id ? brandPrimary : surfaceCard)
+                    .backgroundColor(this.selectedSiteId === site.site_id ? '#0B0F14' : '#FFFFFF')
                     .fontColor(this.selectedSiteId === site.site_id ? '#FFFFFF' : inkSecondary)
+                    .borderRadius(radiusChip)
                     .onClick(() => {
                       this.selectSite(site);
                     })
@@ -1069,8 +1084,9 @@ struct MapPage {
                 Button(route.plan_version + ' · ' + (route.found ? '有航线' : '无解'))
                   .height(touchMin)
                   .fontSize(typeCaption)
-                  .backgroundColor(this.selectedRouteId === route.route_id ? brandPrimary : surfaceCard)
-                  .fontColor(this.selectedRouteId === route.route_id ? '#FFFFFF' : inkSecondary)
+                  .backgroundColor(this.selectedRouteId === route.route_id ? brandPrimary : '#FFFFFF')
+                  .fontColor(this.selectedRouteId === route.route_id ? brandInk : inkSecondary)
+                  .borderRadius(radiusChip)
                   .onClick(() => {
                     this.routeDoc = route;
                     this.selectedRouteId = route.route_id;
@@ -1164,7 +1180,10 @@ struct MapPage {
           Button('到示意页选点')
             .width('100%')
             .height(touchMin)
-            .backgroundColor(actionSecondary)
+            .fontColor(inkPrimary)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: hairline })
+            .borderRadius(radiusButton)
             .onClick(() => {
               this.openEnu();
             })
@@ -1183,6 +1202,8 @@ struct MapPage {
             .height(touchMin)
             .margin({ top: 8 })
             .backgroundColor(brandPrimary)
+            .fontColor(brandInk)
+            .borderRadius(radiusButton)
             .enabled(this.hasPick)
             .onClick(() => {
               MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
@@ -1197,7 +1218,7 @@ struct MapPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#E7EEF2')
+    .backgroundColor(pageBg)
   }
 
   private creditLine(): string {

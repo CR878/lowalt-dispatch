@@ -273,7 +273,7 @@ struct TaskCreatePage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: '新建任务', showBack: true })
         Scroll() {
@@ -304,9 +304,10 @@ struct TaskCreatePage {
             }
             .width('100%')
             .padding(14)
-            .backgroundColor('#D9FFFFFF')
-            .border({ width: 1, color: '#66FFFFFF' })
-            .borderRadius(12)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
@@ -329,7 +330,10 @@ struct TaskCreatePage {
       .width('100%')
       .height(36)
       .margin({ top: 6 })
-      .backgroundColor('#355C7D')
+      .backgroundColor('#FFFFFF')
+      .fontColor('#0B0F14')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(999)
       .onClick(() => {
         this.suggestTaskId();
       })
@@ -339,7 +343,10 @@ struct TaskCreatePage {
       .width('100%')
       .height(38)
       .margin({ top: 6 })
-      .backgroundColor('#355C7D')
+      .backgroundColor('#FFFFFF')
+      .fontColor('#0B0F14')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(999)
       .onClick(() => {
         this.pickPoint('origin');
       })
@@ -350,7 +357,10 @@ struct TaskCreatePage {
       .width('100%')
       .height(38)
       .margin({ top: 6 })
-      .backgroundColor('#355C7D')
+      .backgroundColor('#FFFFFF')
+      .fontColor('#0B0F14')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(999)
       .onClick(() => {
         this.pickPoint('destination');
       })
@@ -377,7 +387,9 @@ struct TaskCreatePage {
     Button(this.busy ? '提交中…' : '提交任务单')
       .width('100%')
       .margin({ top: 12 })
-      .backgroundColor('#0B6E4F')
+      .backgroundColor('#E6FF3B')
+      .fontColor('#0B0F14')
+      .borderRadius(999)
       .enabled(!this.busy)
       .onClick(() => {
         this.submitTask();
@@ -432,7 +444,9 @@ struct TaskCreatePage {
     Button(this.busy ? '提交中…' : '生成快照')
       .width('100%')
       .margin({ top: 12 })
-      .backgroundColor('#0B6E4F')
+      .backgroundColor('#E6FF3B')
+      .fontColor('#0B0F14')
+      .borderRadius(999)
       .enabled(!this.busy && this.scene !== null)
       .onClick(() => {
         this.submitScene();
@@ -451,7 +465,9 @@ struct TaskCreatePage {
     Button(this.busy ? '规划中…' : '开始规划')
       .width('100%')
       .margin({ top: 12 })
-      .backgroundColor('#0B6E4F')
+      .backgroundColor('#E6FF3B')
+      .fontColor('#0B0F14')
+      .borderRadius(999)
       .enabled(!this.busy)
       .onClick(() => {
         this.submitPlan();
@@ -459,7 +475,7 @@ struct TaskCreatePage {
     if (this.plan !== null) {
       Text(this.plan.route.found ? '已找到航线' : '没有航线')
         .fontSize(18)
-        .fontColor(this.plan.route.found ? '#0B6E4F' : '#B54708')
+        .fontColor(this.plan.route.found ? '#0B0F14' : '#B54708')
         .margin({ top: 12 })
       Text('长度 ' + showNumber(this.plan.route.length_m) + ' 米')
         .fontSize(14)
@@ -496,14 +512,20 @@ struct TaskCreatePage {
       Button('查看任务')
         .width('100%')
         .margin({ top: 12 })
-        .backgroundColor('#355C7D')
+        .backgroundColor('#FFFFFF')
+      .fontColor('#0B0F14')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(999)
         .onClick(() => {
           router.pushUrl({ url: 'pages/TaskDetailPage', params: { taskId: this.taskId } });
         })
       Button('在地图看')
         .width('100%')
         .margin({ top: 8 })
-        .backgroundColor('#355C7D')
+        .backgroundColor('#FFFFFF')
+      .fontColor('#0B0F14')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(999)
         .onClick(() => {
           router.pushUrl({
             url: 'pages/MapPage',

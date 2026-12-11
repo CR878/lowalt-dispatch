@@ -89,7 +89,7 @@ struct SettingsPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: '设置', showBack: true })
         Scroll() {
@@ -116,9 +116,10 @@ struct SettingsPage {
             .width('100%')
             .padding(14)
             .margin({ bottom: 12 })
-            .backgroundColor('#D9FFFFFF')
-            .border({ width: 1, color: '#66FFFFFF' })
-            .borderRadius(12)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
 
             Column() {
@@ -175,7 +176,10 @@ struct SettingsPage {
               Button(this.testing ? '正在测试…' : '测试连接')
                 .width('100%')
                 .margin({ top: 12 })
-                .backgroundColor('#355C7D')
+                .backgroundColor('#FFFFFF')
+                .fontColor('#0B0F14')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(999)
                 .enabled(!this.testing)
                 .onClick(() => {
                   this.testConnection();
@@ -199,7 +203,10 @@ struct SettingsPage {
               Button(this.testingAssistant ? '正在测试助手…' : '测试助手连接')
                 .width('100%')
                 .margin({ top: 8 })
-                .backgroundColor('#355C7D')
+                .backgroundColor('#FFFFFF')
+                .fontColor('#0B0F14')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(999)
                 .enabled(!this.testingAssistant)
                 .onClick(() => {
                   this.testAssistant();
@@ -207,7 +214,9 @@ struct SettingsPage {
               Button('保存')
                 .width('100%')
                 .margin({ top: 8 })
-                .backgroundColor('#0B6E4F')
+                .backgroundColor('#E6FF3B')
+                .fontColor('#0B0F14')
+                .borderRadius(999)
                 .onClick(() => {
                   this.save();
                 })
@@ -215,7 +224,7 @@ struct SettingsPage {
               if (this.message.length > 0) {
                 Text(this.message)
                   .fontSize(13)
-                  .fontColor('#0B6E4F')
+                  .fontColor('#0B0F14')
                   .margin({ top: 12 })
               }
               if (this.errorText.length > 0) {
@@ -231,9 +240,10 @@ struct SettingsPage {
             }
             .width('100%')
             .padding(14)
-            .backgroundColor('#D9FFFFFF')
-            .border({ width: 1, color: '#66FFFFFF' })
-            .borderRadius(12)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')

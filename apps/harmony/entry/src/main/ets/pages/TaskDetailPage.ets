@@ -107,7 +107,7 @@ struct TaskDetailPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: '任务详情', showBack: true })
         Scroll() {
@@ -129,7 +129,9 @@ struct TaskDetailPage {
               .width('100%')
               .height(44)
               .margin({ top: 12 })
-              .backgroundColor('#0B6E4F')
+              .backgroundColor('#E6FF3B')
+              .fontColor('#0B0F14')
+              .borderRadius(999)
               .enabled(!this.busy)
               .onClick(() => {
                 this.replan();
@@ -138,7 +140,10 @@ struct TaskDetailPage {
               .width('100%')
               .height(44)
               .margin({ top: 8 })
-              .backgroundColor('#2F4A5C')
+              .backgroundColor('#FFFFFF')
+              .fontColor('#0B0F14')
+              .border({ width: 1, color: '#E7EBF1' })
+              .borderRadius(999)
               .onClick(() => {
                 router.pushUrl({
                   url: 'pages/MapPage',
@@ -147,7 +152,7 @@ struct TaskDetailPage {
               })
             Text('重新规划不会下发飞行指令。')
               .fontSize(12)
-              .fontColor('#D9ECF5')
+              .fontColor('#5B6573')
               .margin({ top: 8 })
           }
           .width('100%')
@@ -200,9 +205,10 @@ struct TaskDetailPage {
     }
     .width('100%')
     .padding(14)
-    .backgroundColor('#F5FFFFFF')
-    .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(16)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -248,9 +254,10 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#F5FFFFFF')
-    .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(16)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -295,9 +302,10 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#F5FFFFFF')
-    .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(16)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -315,7 +323,7 @@ struct TaskDetailPage {
       } else {
         Text('status：' + this.marginView.status)
           .fontSize(15)
-          .fontColor(this.marginView.status === 'available' ? '#0B6E4F' : '#B54708')
+          .fontColor(this.marginView.status === 'available' ? '#34C759' : '#B54708')
           .margin({ top: 6 })
         Text(this.marginView.detail)
           .fontSize(13)
@@ -340,9 +348,10 @@ struct TaskDetailPage {
     .width('100%')
     .padding(14)
     .margin({ top: 10 })
-    .backgroundColor('#F5FFFFFF')
-    .border({ width: 1, color: '#66FFFFFF' })
-    .borderRadius(16)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(HorizontalAlign.Start)
   }
 }

@@ -24,7 +24,7 @@ struct AlertsPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: '告警', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
@@ -33,7 +33,7 @@ struct AlertsPage {
               ListItem() {
                 Text('还没有告警。')
                   .fontSize(14)
-                  .fontColor('#D9ECF5')
+                  .fontColor('#5B6573')
                   .padding(12)
               }
             }
@@ -58,9 +58,10 @@ struct AlertsPage {
                 }
                 .width('100%')
                 .padding(14)
-                .backgroundColor('#D9FFFFFF')
-                .border({ width: 1, color: '#66FFFFFF' })
-                .borderRadius(12)
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(24)
+                .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
                 .alignItems(HorizontalAlign.Start)
               }
             }, (alert: LocalAlert) => alert.id)

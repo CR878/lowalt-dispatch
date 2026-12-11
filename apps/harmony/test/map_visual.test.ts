@@ -17,9 +17,7 @@ function text(rel: string): string {
 
 const tokens = text('theme/DesignTokens.ets');
 const requiredTokens = [
-  '#0B6E4F', '#095A41', '#E6F7F0', '#2F4A5C', '#7A4E00', '#FFF4D6',
-  '#7A2E0E', '#FDE7D9', '#355C7D', '#E6F0F6', '#10231E', '#52655E', '#7A8A84',
-  '#F5FFFFFF', '#E8F2EE', '#F0FFFFFF', '#CC07121C', '#7307121C'
+  '#F3F6FA', '#FFFFFF', '#E7EBF1', '#0B0F14', '#5B6573', '#E6FF3B', '#D3F11F', '#34C759'
 ];
 for (let i = 0; i < requiredTokens.length; i++) {
   assert(tokens.includes(requiredTokens[i]), 'missing token ' + requiredTokens[i]);
@@ -85,8 +83,8 @@ assert(enu.includes('121.4737') && enu.includes('31.2304'), 'shared anchor const
 assert(!enu.includes('113.9') && !enu.includes('22.5'), 'anchor is not rewritten to shenzhen bay');
 
 const index = text('pages/Index.ets');
-assert(index.includes('borderRadius(16)'), 'home entries are rounded rectangles');
-assert(!index.includes('borderRadius(36)'), 'home entries are no longer pills');
+assert(index.includes('borderRadius(24)'), 'home entries are rounded cards');
+assert(!index.includes('borderRadius(36)'), 'home entries are no longer the old pill radius');
 assert(index.includes('街道与卫星'), 'home map entry uses plain copy');
 assert(index.includes('仿真演示'), 'home keeps the single demo label');
 assert(index.includes("url: 'pages/MapPage'"), 'map entry opens the scene map');
@@ -100,7 +98,7 @@ assert(!index.includes('fontSize(9)') && !index.includes('fontSize(10)'), 'home 
 const detail = text('pages/TaskDetailPage.ets');
 assert(detail.includes("url: 'pages/MapPage'"), '在地图看 still opens MapPage');
 assert(detail.includes(".height(44)"), 'detail actions use a 44vp hit area');
-assert(detail.includes('#2F4A5C'), '在地图看 uses the secondary action color');
+assert(detail.includes('#E7EBF1'), '在地图看 uses the hairline card border');
 
 const agent = text('pages/AgentPage.ets');
 assert(agent.includes("url: 'pages/MapPage'"), 'assistant preview still opens MapPage');

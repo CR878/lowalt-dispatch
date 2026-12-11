@@ -34,7 +34,7 @@ struct TaskListPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: '任务列表', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
@@ -53,7 +53,7 @@ struct TaskListPage {
               ListItem() {
                 Text('还没有任务。')
                   .fontSize(14)
-                  .fontColor('#D9ECF5')
+                  .fontColor('#5B6573')
                   .padding(12)
               }
             }
@@ -65,11 +65,11 @@ struct TaskListPage {
                     .fontWeight(FontWeight.Medium)
                   Text('起点 ' + showPosition(task.origin))
                     .fontSize(12)
-                    .fontColor('#3D4A45')
+                    .fontColor('#5B6573')
                     .margin({ top: 4 })
                   Text('终点 ' + showPosition(task.destination))
                     .fontSize(12)
-                    .fontColor('#3D4A45')
+                    .fontColor('#5B6573')
                     .margin({ top: 2 })
                   Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
                     .fontSize(12)
@@ -78,9 +78,10 @@ struct TaskListPage {
                 }
                 .width('100%')
                 .padding(14)
-                .backgroundColor('#F5FFFFFF')
-                .border({ width: 1, color: '#66FFFFFF' })
-                .borderRadius(16)
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(24)
+                .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
                 .alignItems(HorizontalAlign.Start)
                 .onClick(() => {
                   router.pushUrl({
@@ -105,7 +106,9 @@ struct TaskListPage {
           .width('90%')
           .height(44)
           .margin({ bottom: 16 })
-          .backgroundColor('#0B6E4F')
+          .backgroundColor('#E6FF3B')
+          .fontColor('#0B0F14')
+          .borderRadius(999)
           .onClick(() => {
             router.pushUrl({ url: 'pages/TaskCreatePage' });
           })

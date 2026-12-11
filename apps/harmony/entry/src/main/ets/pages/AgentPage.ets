@@ -1039,7 +1039,7 @@ struct AgentPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: 'AERIS 调度助手', showBack: true })
         if (this.connection === 'online') {
