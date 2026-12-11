@@ -1,19 +1,19 @@
 import { router } from '@kit.ArkUI';
-import { SettingsStore } from '../client/SettingsStore';
 import {
+  brandInk,
   brandPrimary,
+  hairline,
   inkPrimary,
   inkSecondary,
   inkTertiary,
+  pageBg,
   radiusButton,
   surfaceCard,
-  surfaceTopBar,
   touchMin,
   typeBody,
   typeCaption,
   typeTitle
 } from '../theme/DesignTokens';
-import { Banner } from './Banner';
 
 @Component
 export struct TopBar {
@@ -23,19 +23,21 @@ export struct TopBar {
   @Prop showMapTools: boolean = false;
   @Prop mapStyle: string = 'street';
   @Prop satelliteEnabled: boolean = true;
-  @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
 
   build() {
     Column() {
-      Banner()
       Row() {
         if (this.showBack) {
           Text('返回')
             .fontSize(typeBody)
-            .fontColor(brandPrimary)
+            .fontColor(inkPrimary)
             .height(touchMin)
             .constraintSize({ minWidth: touchMin })
             .textAlign(TextAlign.Center)
+            .stateStyles({
+              pressed: { .opacity(0.72) },
+              normal: { .opacity(1) }
+            })
             .onClick(() => {
               router.back();
             })
@@ -49,18 +51,6 @@ export struct TopBar {
           .layoutWeight(1)
         if (this.showMapTools) {
           this.mapTools()
-        } else if (this.showBackgroundToggle) {
-          Text(this.bg3dEnabled ? '3D背景：开' : '3D背景：关')
-            .fontSize(typeCaption)
-            .fontColor(this.bg3dEnabled ? brandPrimary : inkSecondary)
-            .backgroundColor(this.bg3dEnabled ? '#D9E6F7F1' : '#D9E9EEEC')
-            .borderRadius(radiusButton)
-            .padding({ left: 10, right: 10 })
-            .height(touchMin)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              SettingsStore.setBg3dEnabled(!this.bg3dEnabled);
-            })
         }
       }
       .width('100%')
@@ -68,8 +58,8 @@ export struct TopBar {
       .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .backgroundColor(surfaceTopBar)
-    .border({ width: { bottom: 1 }, color: '#33FFFFFF' })
+    .backgroundColor(pageBg)
+    .border({ width: { bottom: 1 }, color: hairline })
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -79,24 +69,34 @@ export struct TopBar {
       Row() {
         Text('街道')
           .fontSize(typeCaption)
-          .fontColor(this.mapStyle === 'street' ? '#FFFFFF' : inkSecondary)
+          .fontColor(this.mapStyle === 'street' ? brandInk : inkSecondary)
           .backgroundColor(this.mapStyle === 'street' ? brandPrimary : surfaceCard)
+          .border({ width: 1, color: this.mapStyle === 'street' ? brandPrimary : hairline })
           .borderRadius(radiusButton)
           .padding({ left: 10, right: 10 })
           .height(32)
           .textAlign(TextAlign.Center)
+          .stateStyles({
+            pressed: { .opacity(0.72) },
+            normal: { .opacity(1) }
+          })
           .onClick(() => {
             this.emitChrome('street');
           })
         Text('卫星')
           .fontSize(typeCaption)
-          .fontColor(!this.satelliteEnabled ? inkTertiary : this.mapStyle === 'satellite' ? '#FFFFFF' : inkSecondary)
+          .fontColor(!this.satelliteEnabled ? inkTertiary : this.mapStyle === 'satellite' ? brandInk : inkSecondary)
           .backgroundColor(this.mapStyle === 'satellite' && this.satelliteEnabled ? brandPrimary : surfaceCard)
+          .border({ width: 1, color: this.mapStyle === 'satellite' && this.satelliteEnabled ? brandPrimary : hairline })
           .borderRadius(radiusButton)
           .padding({ left: 10, right: 10 })
           .height(32)
           .margin({ left: 4 })
           .textAlign(TextAlign.Center)
+          .stateStyles({
+            pressed: { .opacity(0.72) },
+            normal: { .opacity(1) }
+          })
           .onClick(() => {
             this.emitChrome('satellite');
           })
@@ -105,12 +105,16 @@ export struct TopBar {
       .alignItems(VerticalAlign.Center)
       .margin({ right: 8 })
 
-      Text('ENU示意')
+      Text('示意')
         .fontSize(typeCaption)
-        .fontColor(brandPrimary)
+        .fontColor(inkPrimary)
         .height(touchMin)
         .constraintSize({ minWidth: touchMin })
         .textAlign(TextAlign.Center)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
         .onClick(() => {
           this.emitChrome('enu');
         })

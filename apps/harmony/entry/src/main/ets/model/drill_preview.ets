@@ -94,11 +94,11 @@ export function rehearsalInstant(departure: string | null, seconds: number): str
 
 export function rehearsalClock(at: string | null): string {
   if (at === null || at.length === 0) {
-    return '待定起飞时刻';
+    return '未定';
   }
   const parsed = Date.parse(at);
   if (!Number.isFinite(parsed)) {
-    return '待定起飞时刻';
+    return '未定';
   }
   return new Date(parsed).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
 }
@@ -499,6 +499,9 @@ export function insightRequestForEnu(
 }
 
 export function previewInsightRequest(route: PreviewRoute, speed: number | null): InsightRequest | null {
+  if (route.geographic) {
+    return null;
+  }
   const source = route.source.length > 0 ? route.source : 'geometry_only';
   return insightRequestForEnu(route.route_id, null, source, route.waypoints, speed);
 }

@@ -3,7 +3,9 @@ import { AlertStore } from '../client/AlertStore';
 import { Repository } from '../client/Repository';
 import { showPosition } from '../model/show';
 import { Task } from '../model/types';
-import { Drone3DBackground } from '../view/Drone3DBackground';
+import { BottomNav } from '../view/BottomNav';
+import { DroneThumb } from '../view/DroneArt';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -34,11 +36,31 @@ struct TaskListPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      PageBackdrop()
       Column() {
-        TopBar({ title: '任务列表', showBack: true })
+        TopBar({ title: '', showBack: true })
+        Column() {
+          Text('任务')
+            .width('100%')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#0B0F14')
+          Text(this.tasks.length === 0 ? '还没有任务单' : String(this.tasks.length) + ' 条任务单')
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 4 })
+          Text('任务单')
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 18 })
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+        .alignItems(HorizontalAlign.Start)
         Refresh({ refreshing: $$this.refreshing }) {
-          List({ space: 10 }) {
+          List({ space: 12 }) {
             if (this.errorText.length > 0) {
               ListItem() {
                 Text(this.errorText)
@@ -51,37 +73,91 @@ struct TaskListPage {
             }
             if (this.tasks.length === 0 && this.errorText.length === 0) {
               ListItem() {
-                Text('还没有任务。')
-                  .fontSize(14)
-                  .fontColor('#D9ECF5')
-                  .padding(12)
+                Column() {
+                  Text('还没有任务。')
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor('#0B0F14')
+                  Text('新建一条之后会出现在这里。')
+                    .fontSize(13)
+                    .fontColor('#5B6573')
+                    .margin({ top: 6 })
+                }
+                .width('100%')
+                .padding(24)
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(24)
+                .alignItems(HorizontalAlign.Center)
               }
             }
             ForEach(this.tasks, (task: Task) => {
               ListItem() {
                 Column() {
-                  Text(task.task_id)
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Medium)
-                  Text('起点 ' + showPosition(task.origin))
-                    .fontSize(12)
-                    .fontColor('#3D4A45')
-                    .margin({ top: 4 })
-                  Text('终点 ' + showPosition(task.destination))
-                    .fontSize(12)
-                    .fontColor('#3D4A45')
-                    .margin({ top: 2 })
-                  Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
-                    .fontSize(12)
-                    .fontColor('#7A4E00')
-                    .margin({ top: 4 })
+                  Row() {
+                    DroneThumb({ box: 52 })
+                    Column() {
+                      Text(task.task_id)
+                        .width('100%')
+                        .fontSize(16)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor('#0B0F14')
+                        .maxLines(1)
+                      Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
+                        .fontSize(12)
+                        .fontColor('#0B0F14')
+                        .backgroundColor(task.provenance.is_simulated ? '#E6FF3B' : '#F3F6FA')
+                        .borderRadius(999)
+                        .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                        .margin({ top: 6 })
+                    }
+                    .layoutWeight(1)
+                    .margin({ left: 12 })
+                    .alignItems(HorizontalAlign.Start)
+                    Text('›')
+                      .fontSize(20)
+                      .fontColor('#5B6573')
+                  }
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
+                  Column() {
+                    Text('起点')
+                      .width('100%')
+                      .fontSize(12)
+                      .fontColor('#5B6573')
+                    Text(showPosition(task.origin))
+                      .width('100%')
+                      .fontSize(13)
+                      .fontColor('#0B0F14')
+                      .margin({ top: 2 })
+                    Text('终点')
+                      .width('100%')
+                      .fontSize(12)
+                      .fontColor('#5B6573')
+                      .margin({ top: 10 })
+                    Text(showPosition(task.destination))
+                      .width('100%')
+                      .fontSize(13)
+                      .fontColor('#0B0F14')
+                      .margin({ top: 2 })
+                  }
+                  .width('100%')
+                  .margin({ top: 12 })
+                  .padding({ top: 12 })
+                  .border({ width: { top: 1 }, color: '#E7EBF1' })
+                  .alignItems(HorizontalAlign.Start)
                 }
                 .width('100%')
                 .padding(14)
-                .backgroundColor('#F5FFFFFF')
-                .border({ width: 1, color: '#66FFFFFF' })
-                .borderRadius(16)
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
+                .borderRadius(24)
+                .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
                 .alignItems(HorizontalAlign.Start)
+                .stateStyles({
+                  pressed: { .opacity(0.72) },
+                  normal: { .opacity(1) }
+                })
                 .onClick(() => {
                   router.pushUrl({
                     url: 'pages/TaskDetailPage',
@@ -93,7 +169,7 @@ struct TaskListPage {
           }
           .width('100%')
           .height('100%')
-          .padding(16)
+          .padding({ left: 16, right: 16, top: 16, bottom: 96 })
         }
         .layoutWeight(1)
         .onRefreshing(() => {
@@ -101,14 +177,25 @@ struct TaskListPage {
           this.reload();
         })
 
-        Button('新建任务')
-          .width('90%')
-          .height(44)
-          .margin({ bottom: 16 })
-          .backgroundColor('#0B6E4F')
-          .onClick(() => {
-            router.pushUrl({ url: 'pages/TaskCreatePage' });
-          })
+        Column() {
+          Button('新建任务')
+            .width('100%')
+            .height(52)
+            .backgroundColor('#E6FF3B')
+            .fontColor('#0B0F14')
+            .fontSize(16)
+            .borderRadius(999)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
+            .onClick(() => {
+              router.pushUrl({ url: 'pages/TaskCreatePage' });
+            })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+        BottomNav({ current: 'tasks' })
       }
       .width('100%')
       .height('100%')

@@ -9,19 +9,15 @@ import { showNumber, showText } from '../model/show';
 import { GeoPolygon, LandingSite, RiskEvent, RiskSnapshot, RouteRecord, SceneDocument, Task } from '../model/types';
 import {
   brandPrimary,
-  demoBg,
-  demoText,
   inkPrimary,
   inkSecondary,
   radiusChip,
-  surfaceCard,
   touchMin,
   typeBodySm,
   typeCaption,
   typeTitle
 } from '../theme/DesignTokens';
 import { EnuSketchCanvas } from '../view/EnuSketchCanvas';
-import { HonestyTag } from '../view/HonestyTag';
 
 interface SketchParams {
   taskId?: string;
@@ -37,7 +33,7 @@ struct EnuSketchPage {
   @State zoomEpoch: number = 0;
   @State zoomOp: number = 0;
   @State focusEpoch: number = 0;
-  @State detailText: string = '局部示意。点击限制区、备降点或下方条目查看详情。所有几何均为场景数据，不代表法定空域。';
+  @State detailText: string = '';
   @State pickTarget: string = '';
   @State taskId: string = '';
   @State pageVisible: boolean = false;
@@ -71,106 +67,134 @@ struct EnuSketchPage {
 
   build() {
     Column() {
-      Row() {
+      Column() {
         Text('返回')
           .fontSize(16)
-          .fontColor(brandPrimary)
+          .fontColor(inkPrimary)
           .height(touchMin)
           .onClick(() => {
             router.back();
           })
-        Text('ENU 示意')
-          .fontSize(typeTitle)
+        Text('示意')
+          .width('100%')
+          .fontSize(28)
+          .fontWeight(FontWeight.Bold)
           .fontColor(inkPrimary)
-          .margin({ left: 12 })
+        Text('示意画布，不是街道地图。')
+          .width('100%')
+          .fontSize(13)
+          .fontColor(inkSecondary)
+          .margin({ top: 4, bottom: 8 })
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 8 })
+      .alignItems(HorizontalAlign.Start)
+
+      Stack({ alignContent: Alignment.Bottom }) {
+        Column() {
+          Stack() {
+            EnuSketchCanvas({
+              showBasemap: false,
+              interactive: true,
+              basemapStyle: 'street',
+              overlayEpoch: this.overlayEpoch,
+              drillEpoch: this.drillEpoch,
+              zoomEpoch: this.zoomEpoch,
+              zoomOp: this.zoomOp,
+              focusEpoch: this.focusEpoch
+            })
+          }
+          .width('100%')
           .layoutWeight(1)
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16 })
-      .alignItems(VerticalAlign.Center)
-
-      Row() {
-        HonestyTag({ text: '局部 ENU 示意 · 非地理底图', kind: 'demo' })
-      }
-      .width('100%')
-      .padding({ left: 16, right: 16, bottom: 8 })
-
-      Text('示意/调试视图。不是街道或卫星底图，也不能当作主地图。')
-        .width('100%')
-        .fontSize(typeCaption)
-        .fontColor(demoText)
-        .backgroundColor(demoBg)
-        .padding({ left: 16, right: 16, top: 6, bottom: 6 })
-
-      Scroll() {
-        Row({ space: 6 }) {
-          this.layerButton('障碍', 'obstacles')
-          this.layerButton('禁飞区', 'zones')
-          this.layerButton('备降点', 'sites')
-          this.layerButton('航线', 'routes')
-          this.layerButton('标注', 'labels')
+          .backgroundColor('#E7EEEA')
         }
-        .padding({ left: 12, right: 12 })
-      }
-      .width('100%')
-      .height(touchMin)
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
+        .width('100%')
+        .height('100%')
+        .alignItems(HorizontalAlign.Center)
 
-      Stack() {
-        EnuSketchCanvas({
-          showBasemap: false,
-          interactive: true,
-          basemapStyle: 'street',
-          overlayEpoch: this.overlayEpoch,
-          drillEpoch: this.drillEpoch,
-          zoomEpoch: this.zoomEpoch,
-          zoomOp: this.zoomOp,
-          focusEpoch: this.focusEpoch
-        })
+        Column() {
+          Text('图层')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+            this.layerButton('障碍', 'obstacles')
+            this.layerButton('禁飞区', 'zones')
+            this.layerButton('备降点', 'sites')
+            this.layerButton('航线', 'routes')
+            this.layerButton('标注', 'labels')
+          }
+          .width('100%')
+          .margin({ top: 6 })
+          Text('视图')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+            .margin({ top: 10 })
+          if (this.detailText.length > 0) {
+            Text(this.detailText)
+              .width('100%')
+              .maxLines(4)
+              .fontSize(typeCaption)
+              .fontColor(inkSecondary)
+              .margin({ bottom: 8 })
+          }
+          Row({ space: 8 }) {
+            Button('缩小').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(-1); })
+            Button('放大').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(1); })
+            Button('全览').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(2); })
+          }
+          .width('100%')
+          if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
+            Button('确认选点并返回')
+              .width('100%')
+              .height(touchMin)
+              .margin({ top: 8 })
+              .fontColor('#0B0F14')
+              .backgroundColor(brandPrimary)
+              .borderRadius(999)
+              .stateStyles({
+                pressed: { .backgroundColor('#D3F11F') },
+                normal: { .backgroundColor('#E6FF3B') }
+              })
+              .onClick(() => {
+                MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
+                router.back();
+              })
+          }
+        }
+        .width('92%')
+        .padding(12)
+        .margin({ bottom: 12 })
+        .backgroundColor('#FFFFFF')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(24)
+        .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+        .alignItems(HorizontalAlign.Start)
       }
       .width('100%')
       .layoutWeight(1)
-      .backgroundColor('#E7EEEA')
-
-      Text(this.detailText)
-        .width('100%')
-        .maxLines(4)
-        .fontSize(typeCaption)
-        .fontColor(inkSecondary)
-        .backgroundColor(surfaceCard)
-        .padding(10)
-
-      Row({ space: 8 }) {
-        Button('缩小').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(-1); })
-        Button('放大').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(1); })
-        Button('全览').height(touchMin).backgroundColor('#355C7D').onClick(() => { this.bumpZoom(2); })
-        if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
-          Button('确认选点并返回')
-            .height(touchMin)
-            .backgroundColor(brandPrimary)
-            .onClick(() => {
-              MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
-              router.back();
-            })
-        }
-      }
-      .width('100%')
-      .padding(12)
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F4F7F6')
+    .backgroundColor('#F3F6FA')
   }
 
   @Builder
   layerButton(title: string, key: string) {
     Button(title)
-      .height(touchMin)
+      .height(36)
+      .padding({ left: 12, right: 12 })
+      .margin({ right: 6, bottom: 6 })
       .fontSize(typeBodySm)
       .borderRadius(radiusChip)
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkPrimary)
-      .backgroundColor(this.layerOn(key) ? brandPrimary : surfaceCard)
+      .backgroundColor(this.layerOn(key) ? '#0B0F14' : '#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.toggleLayer(key);
       })
@@ -252,8 +276,8 @@ struct EnuSketchPage {
     MapFrameStore.selectedZoneId = zone.id;
     MapFrameStore.selectedSiteId = '';
     const active = this.isActive(zone.id);
-    let text = zone.id + ' · ' + (active ? '当前快照已生效' : '当前快照未点名生效') + '\n高度：' +
-      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' m\n几何类型：' + zone.kind;
+    let text = zone.id + '\n' + (active ? '当前生效' : '当前没有生效') + '\n高度 ' +
+      showNumber(zone.alt_min_m) + '–' + showNumber(zone.alt_max_m) + ' 米\n禁飞区';
     const event = this.findZoneEvent(zone.id);
     if (event !== null) {
       text += '\n生效：' + event.effective_from + '\n失效：' + showText(event.effective_until) +
@@ -303,7 +327,7 @@ struct EnuSketchPage {
       MapFrameStore.scene = scene;
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意场景', err);
+      AlertStore.recordFromError('示意场景', err);
     });
     if (this.taskId.length === 0) {
       return;
@@ -312,7 +336,7 @@ struct EnuSketchPage {
       MapFrameStore.task = task;
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意任务', err);
+      AlertStore.recordFromError('示意任务', err);
     });
     source.getLatestSnapshot(this.taskId).then((snapshot: RiskSnapshot) => {
       MapFrameStore.snapshot = snapshot;
@@ -327,7 +351,7 @@ struct EnuSketchPage {
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
       if (!(err instanceof ApiError && err.status === 404)) {
-        AlertStore.recordFromError('ENU 示意快照', err);
+        AlertStore.recordFromError('示意快照', err);
       }
     });
     source.listRoutes(this.taskId).then((routes: RouteRecord[]) => {
@@ -346,7 +370,7 @@ struct EnuSketchPage {
       }
       this.overlayEpoch = this.overlayEpoch + 1;
     }).catch((err: Object) => {
-      AlertStore.recordFromError('ENU 示意航线', err);
+      AlertStore.recordFromError('示意航线', err);
     });
   }
 }

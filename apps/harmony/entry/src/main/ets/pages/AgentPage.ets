@@ -6,6 +6,18 @@ import { AssistantClient } from '../client/AssistantClient';
 import { DrillSession } from '../client/DrillSession';
 import { MapBridge } from '../client/MapBridge';
 import { SettingsStore } from '../client/SettingsStore';
+import {
+  audienceSource,
+  formatLonLat,
+  geographicPreview,
+  intakeIdFromTraces,
+  parseIntakeCard,
+  riskLabel,
+  toolStateLabel,
+  toolSummary,
+  wgsInsightRequest
+} from '../model/assistant_activity';
+import type { GapItem, IntakeCard, PhaseChip, PlanningStepView } from '../model/assistant_activity';
 import { createDemoContext, DemoTerrainModel } from '../model/assistant_context';
 import { parseAssistantDraft } from '../model/assistant_parse';
 import type { JsonObject, JsonValue } from '../model/json_types';
@@ -31,9 +43,10 @@ import type {
   TurnRequest
 } from '../model/assistant_types';
 import { toolLabel } from '../model/assistant_types';
+import { previewInsightRequest } from '../model/drill_preview';
 import { showNumber, showText } from '../model/show';
 import { AssistantBlockView } from '../view/AssistantBlocks';
-import { Drone3DBackground } from '../view/Drone3DBackground';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 interface ChatMessage {
@@ -116,7 +129,6 @@ struct AgentPage {
   @State webSearch: boolean = false;
   @State errorText: string = '';
   @State savedSignature: string = '';
-  @State expandedTrace: string = '';
   @State preview: PreviewRoute | null = null;
   @State confirmWhen: string = '';
   @State confirmPayload: string = '';
@@ -129,7 +141,21 @@ struct AgentPage {
   @State searchingPlace: boolean = false;
   @State clearArmed: boolean = false;
   @State terrain: TerrainChange | null = null;
+  @State intakeCard: IntakeCard | null = null;
+  @State intakeNote: string = '';
+  @State intakeTiming: string = '';
+  @State intakeTurns: string = '';
+  @State intakeBasis: string = '';
+  @State previewTiming: string = '';
+  @State previewTurns: string = '';
+  @State previewBasis: string = '';
   private client: AssistantClient | null = null;
+  private intakeTimer: number = -1;
+  private intakeStarted: number = 0;
+  private intakeToken: number = 0;
+  private watchedIntakeId: string = '';
+  private intakeInsightRoute: string = '';
+  private previewToken: number = 0;
   private terrainModel: DemoTerrainModel = new DemoTerrainModel();
   private scroller: Scroller = new Scroller();
   private confirmationSignature: string = '';
@@ -151,9 +177,20 @@ struct AgentPage {
   }
 
   aboutToDisappear(): void {
+    this.stopIntakeWatch();
     if (this.client !== null) {
       this.client.cancel();
     }
+  }
+
+  private onlineLabel(): string {
+    if (this.health !== null && this.health.model_configured) {
+      return '助手已连接 · 模型';
+    }
+    if (this.capabilities === null) {
+      return '助手已连接 · 本地';
+    }
+    return '助手已连接 · 本地';
   }
 
   private refresh(): void {
@@ -164,9 +201,8 @@ struct AgentPage {
     this.client.health().then((health: AssistantHealth) => {
       this.health = health;
       this.connection = 'online';
-    }).catch((err: Object) => {
+    }).catch((_err: Object) => {
       this.connection = 'offline';
-      this.errorText = AlertStore.recordFromError('助手连接', err);
     });
     this.client.capabilities().then((value: Capabilities) => {
       this.capabilities = value;
@@ -208,7 +244,8 @@ struct AgentPage {
 
   private send(value: string, confirmation: IntakeConfirmation | null = null, requestId: string = ''): void {
     const question = value.trim();
-    if (this.client === null || this.busy || question.length === 0 || question.length > 3000) {
+    if (this.client === null || this.busy || this.connection !== 'online' || question.length === 0 ||
+      question.length > 3000) {
       return;
     }
     const actualRequestId = requestId.length === 0 ? newUuid() : requestId;
@@ -295,7 +332,9 @@ struct AgentPage {
       this.draft = result.draft;
       if (result.route !== null) {
         this.preview = result.route;
+        this.loadPreviewTiming(result.route);
       }
+      this.watchIntake(intakeIdFromTraces(result.traces));
       if (result.clarification !== null) {
         this.prepareConfirmation(result.clarification);
       }
@@ -440,12 +479,12 @@ struct AgentPage {
     const payload = Number(this.confirmPayload);
     if (origin === null || destination === null || !validLocalSchedule(this.confirmWhen) ||
       !Number.isFinite(payload) || payload < 0 || payload > 100) {
-      this.errorText = '确认前需要完整时间、两个 WGS84 地点和 0–100 kg 载荷；系统不会猜缺失字段。';
+      this.errorText = '确认前需要填写起飞时间、起点和终点，以及 0 到 100 公斤载荷。缺了不会替你猜。';
       return;
     }
     const scheduled = this.confirmWhen + ':00+08:00';
     const text = '确认创建任务工单：' + origin.name + ' → ' + destination.name + '，' +
-      this.confirmWhen.replace('T', ' ') + ' UTC+8，载荷 ' + String(payload) + ' 公斤，优先级 ' + this.confirmPriority + '。';
+      this.confirmWhen.replace('T', ' ') + ' 北京时间，载荷 ' + String(payload) + ' 公斤，优先级 ' + this.confirmPriority + '。';
     const signature = JSON.stringify([origin.name, origin.point, destination.name, destination.point, scheduled, payload,
       this.confirmPriority]);
     if (signature !== this.confirmationSignature) {
@@ -505,7 +544,21 @@ struct AgentPage {
     }
     SettingsStore.writeAssistantDraft(JSON.stringify(this.draft));
     this.savedSignature = JSON.stringify(this.draft);
-    this.errorText = '任务草稿已保存在本机。它不是正式 Task，也没有下发飞控。';
+    this.errorText = '任务草稿已保存在本机。它还不是正式任务，也没有派出飞机。';
+  }
+
+  private showIntakeRoute(): void {
+    const card = this.intakeCard;
+    if (card === null) {
+      return;
+    }
+    const route = geographicPreview(card);
+    if (route === null) {
+      return;
+    }
+    MapBridge.setPreview(route);
+    MapBridge.setFocus(route.waypoints[0], '工单航线起点');
+    router.pushUrl({ url: 'pages/MapPage' });
   }
 
   private showPreview(route: PreviewRoute): void {
@@ -536,14 +589,146 @@ struct AgentPage {
 
   private injectDemoTerrain(): void {
     this.terrain = this.terrainModel.inject();
-    AlertStore.add('demo_terrain', '已注入演示地形变化', 'REV ' + String(this.terrain.revision) + ' · ' +
-      String(this.terrain.count) + ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m。非实测。', '调度助手');
-    this.errorText = '演示地形 REV ' + String(this.terrain.revision) + ' 已就绪，可让 Agent 分析变化影响。';
+    AlertStore.add('demo_terrain', '已放入一次演示地形变化',
+      String(this.terrain.count) + ' 个网格，最大高差 ' + String(this.terrain.maxDelta) + ' 米。不是实测。', '调度助手');
+    this.errorText = '演示地形已准备好，可以让助手分析对航线的影响。';
   }
 
   private clearPreview(): void {
     this.preview = null;
+    this.previewTiming = '';
+    this.previewTurns = '';
+    this.previewBasis = '';
+    this.previewToken += 1;
     MapBridge.setPreview(null);
+  }
+
+  private pinCaption(pin: AssistantMapPin): string {
+    const chosen = this.effectivePin(pin);
+    if (chosen === null) {
+      return '还没有坐标，请搜索后再选择。';
+    }
+    const line = formatLonLat(chosen.point);
+    const source = audienceSource(chosen.source);
+    if (line.length === 0) {
+      return source.length > 0 ? source : '已选择这个地点。';
+    }
+    return source.length > 0 ? line + ' · ' + source : line;
+  }
+
+  private placeCaption(place: GeoPlace): string {
+    const line = formatLonLat(place.point);
+    const head = place.address.length > 0 ? place.name + '\n' + place.address : place.name;
+    return line.length > 0 ? head + '\n' + line : head;
+  }
+
+  private stopIntakeWatch(): void {
+    if (this.intakeTimer >= 0) {
+      clearTimeout(this.intakeTimer);
+      this.intakeTimer = -1;
+    }
+  }
+
+  private loadPreviewTiming(route: PreviewRoute): void {
+    if (this.client === null || route.geographic) {
+      return;
+    }
+    const request = previewInsightRequest(route, null);
+    if (request === null) {
+      return;
+    }
+    const token = this.previewToken + 1;
+    this.previewToken = token;
+    this.previewTiming = '';
+    this.previewTurns = '';
+    this.previewBasis = '';
+    this.client.navigationInsight(request).then((read) => {
+      if (token !== this.previewToken || read.profile === null || !read.playable) {
+        if (token === this.previewToken) {
+          this.previewBasis = '耗时与转向没有读到，没有借用其他航线的数字。';
+        }
+        return;
+      }
+      this.previewTiming = (read.profile.duration_s / 60).toFixed(1);
+      this.previewTurns = String(read.profile.turn_count);
+      this.previewBasis = read.profile.timing_source;
+    }).catch(() => {
+      if (token === this.previewToken) {
+        this.previewBasis = '耗时与转向没有读到，没有借用其他航线的数字。';
+      }
+    });
+  }
+
+  private loadIntakeTiming(card: IntakeCard): void {
+    if (this.client === null) {
+      return;
+    }
+    const request = wgsInsightRequest(card);
+    if (request === null || request.route_id === this.intakeInsightRoute) {
+      return;
+    }
+    this.intakeInsightRoute = request.route_id;
+    this.intakeTiming = '';
+    this.intakeTurns = '';
+    this.intakeBasis = '';
+    this.client.navigationInsight(request).then((read) => {
+      if (this.intakeInsightRoute !== request.route_id || read.profile === null || !read.playable) {
+        if (this.intakeInsightRoute === request.route_id) {
+          this.intakeBasis = '耗时与转向没有读到，没有借用其他航线的数字。';
+        }
+        return;
+      }
+      this.intakeTiming = (read.profile.duration_s / 60).toFixed(1);
+      this.intakeTurns = String(read.profile.turn_count);
+      this.intakeBasis = read.profile.timing_source;
+    }).catch(() => {
+      if (this.intakeInsightRoute === request.route_id) {
+        this.intakeBasis = '耗时与转向没有读到，没有借用其他航线的数字。';
+      }
+    });
+  }
+
+  private watchIntake(id: string): void {
+    if (id.length === 0 || this.client === null) {
+      return;
+    }
+    if (this.watchedIntakeId !== id) {
+      this.watchedIntakeId = id;
+      this.intakeStarted = Date.now();
+      this.intakeTiming = '';
+      this.intakeTurns = '';
+      this.intakeBasis = '';
+      this.intakeInsightRoute = '';
+      this.intakeCard = null;
+    }
+    this.stopIntakeWatch();
+    const token = this.intakeToken + 1;
+    this.intakeToken = token;
+    this.client.getIntake(id).then((raw) => {
+      if (token !== this.intakeToken) {
+        return;
+      }
+      const card = parseIntakeCard(raw);
+      if (card === null) {
+        this.intakeNote = '工单记录读到了，但没有可展示的路线字段。';
+        return;
+      }
+      this.intakeCard = card;
+      this.intakeNote = '';
+      this.loadIntakeTiming(card);
+      if (card.pending && Date.now() - this.intakeStarted < 180000) {
+        this.intakeTimer = setTimeout(() => {
+          this.watchIntake(id);
+        }, 1500);
+      } else if (card.pending) {
+        this.intakeNote = '已停止自动刷新。后台结果还没有确认，可以稍后再问一次工单。';
+      }
+    }).catch(() => {
+      if (token !== this.intakeToken) {
+        return;
+      }
+      this.intakeNote = '工单状态没有读到。没有把断线写成已完成。';
+    });
   }
 
   private clear(): void {
@@ -555,6 +740,14 @@ struct AgentPage {
     this.draft = null;
     this.savedSignature = '';
     this.clearPreview();
+    this.stopIntakeWatch();
+    this.intakeToken += 1;
+    this.watchedIntakeId = '';
+    this.intakeCard = null;
+    this.intakeNote = '';
+    this.intakeTiming = '';
+    this.intakeTurns = '';
+    this.intakeBasis = '';
     SettingsStore.writeAssistantDraft('');
     this.clearArmed = false;
   }
@@ -584,45 +777,41 @@ struct AgentPage {
   traceView(trace: ToolTrace) {
     Column() {
       Row() {
-        Text(trace.status === 'running' ? '…' : trace.status === 'error' ? '!' : '✓')
-          .fontSize(12)
-          .fontColor(trace.status === 'error' ? '#B42318' : '#0B6E4F')
         Text(toolLabel(trace.name))
           .layoutWeight(1)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+          .maxLines(2)
+        Text(toolStateLabel(trace) + (trace.status === 'running' || !Number.isFinite(trace.elapsed_ms) ? '' :
+          ' · ' + String(Math.round(trace.elapsed_ms)) + ' ms'))
           .fontSize(12)
-          .margin({ left: 6 })
-        Text(trace.status === 'running' ? '处理中' : String(trace.elapsed_ms) + ' ms')
-          .fontSize(11)
-          .fontColor('#52655E')
+          .fontColor('#5B6573')
+          .margin({ left: 8 })
       }
       .width('100%')
-      .onClick(() => {
-        this.expandedTrace = this.expandedTrace === trace.id ? '' : trace.id;
-      })
-      if (this.expandedTrace === trace.id) {
-        Text(trace.source)
+      .alignItems(VerticalAlign.Top)
+      Text(toolSummary(trace))
+        .width('100%')
+        .fontSize(13)
+        .lineHeight(20)
+        .fontColor('#5B6573')
+        .margin({ top: 6 })
+      if (audienceSource(trace.source).length > 0) {
+        Text('来源：' + audienceSource(trace.source))
           .width('100%')
-          .fontSize(11)
-          .fontColor('#52655E')
-          .margin({ top: 4 })
-        Text(JSON.stringify({ arguments: trace.arguments, result: trace.result }, null, 2))
-          .width('100%')
-          .maxLines(18)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(11)
-          .fontFamily('monospace')
-          .fontColor('#31433D')
-          .backgroundColor('#F2F5F3')
-          .padding(8)
-          .borderRadius(6)
+          .fontSize(12)
+          .fontColor('#5B6573')
           .margin({ top: 4 })
       }
     }
     .width('100%')
-    .padding(7)
-    .margin({ top: 5 })
-    .backgroundColor('#F7FAF8')
-    .borderRadius(7)
+    .padding(12)
+    .margin({ top: 8 })
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(16)
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -632,23 +821,23 @@ struct AgentPage {
         .width('100%')
         .fontSize(12)
         .fontWeight(FontWeight.Medium)
-      Text(doc.path + ' · 第 ' + String(doc.start_line) + '–' + String(doc.end_line) + ' 行 · ' + doc.revision)
+      Text('第 ' + String(doc.start_line) + '–' + String(doc.end_line) + ' 行')
         .width('100%')
-        .fontSize(11)
-        .fontColor('#52655E')
+        .fontSize(12)
+        .fontColor('#5B6573')
         .margin({ top: 3 })
       Text(doc.text)
         .width('100%')
         .fontSize(11)
         .lineHeight(17)
-        .fontColor('#3D4A45')
+        .fontColor('#5B6573')
         .margin({ top: 5 })
     }
     .width('100%')
     .padding(10)
     .margin({ top: 6 })
-    .backgroundColor('#EEF3F8')
-    .borderRadius(8)
+    .backgroundColor('#F3F6FA')
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -672,9 +861,11 @@ struct AgentPage {
             .margin({ top: 5 })
           ForEach(question.options, (option: ChoiceOption) => {
             Button(option.label)
-              .height(32)
+              .height(36)
               .margin({ top: 5 })
-              .backgroundColor('#355C7D')
+              .fontColor('#0B0F14')
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy)
               .onClick(() => {
                 this.send(option.value);
@@ -690,17 +881,17 @@ struct AgentPage {
             .width('100%')
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-          Text(this.effectivePin(pin) === null ? '尚无 WGS84 坐标，助手不会猜' :
-            JSON.stringify(this.effectivePin(pin)!.point) + ' · ' + this.effectivePin(pin)!.source)
+          Text(this.pinCaption(pin))
             .width('100%')
-            .fontSize(11)
-            .fontColor('#52655E')
+            .fontSize(13)
+            .fontColor('#5B6573')
             .margin({ top: 3 })
           Button('搜索真实地点坐标')
             .width('100%')
-            .height(34)
-            .margin({ top: 5 })
-            .backgroundColor('#355C7D')
+            .height(40)
+            .margin({ top: 8 })
+            .fontColor('#0B0F14')
+            .backgroundColor('#E6FF3B')
             .onClick(() => {
               this.searchPlace(pin.field, pin);
             })
@@ -708,8 +899,8 @@ struct AgentPage {
         .width('100%')
         .padding(8)
         .margin({ top: 6 })
-        .backgroundColor('#F7FAF8')
-        .borderRadius(7)
+        .backgroundColor('#F3F6FA')
+        .borderRadius(16)
         .alignItems(HorizontalAlign.Start)
       }, (pin: AssistantMapPin) => pin.field)
       if (this.candidateField.length > 0) {
@@ -721,29 +912,33 @@ struct AgentPage {
           })
         Button(this.searchingPlace ? '搜索中…' : '搜索')
           .width('100%')
-          .height(34)
-          .margin({ top: 5 })
+          .height(40)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#E6FF3B')
           .enabled(!this.searchingPlace)
           .onClick(() => {
             this.runPlaceSearch();
           })
         ForEach(this.placeCandidates, (place: GeoPlace, index: number) => {
-          Button(place.name + '\n' + place.address + '\n' + JSON.stringify(place.point))
+          Button(this.placeCaption(place))
             .width('100%')
             .constraintSize({ minHeight: 48 })
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#52655E')
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.choosePlace(place);
             })
-        }, (place: GeoPlace, index: number) => String(index) + place.name + JSON.stringify(place.point))
+        }, (place: GeoPlace, index: number) => String(index) + place.name)
       }
       if (data.weather_note.length > 0) {
         Text(data.weather_note)
           .width('100%')
           .fontSize(11)
-          .fontColor('#7A4E00')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       TextInput({ text: this.confirmWhen, placeholder: '起飞时间：YYYY-MM-DDTHH:mm（UTC+8）' })
@@ -761,13 +956,17 @@ struct AgentPage {
       Row({ space: 8 }) {
         Button('P2 常规')
           .layoutWeight(1)
-          .backgroundColor(this.confirmPriority === 'P2' ? '#0B6E4F' : '#82908A')
+          .fontColor('#0B0F14')
+          .backgroundColor(this.confirmPriority === 'P2' ? '#E6FF3B' : '#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .onClick(() => {
             this.confirmPriority = 'P2';
           })
         Button('P1 应急')
           .layoutWeight(1)
-          .backgroundColor(this.confirmPriority === 'P1' ? '#B54708' : '#82908A')
+          .fontColor('#0B0F14')
+          .backgroundColor(this.confirmPriority === 'P1' ? '#E6FF3B' : '#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .onClick(() => {
             this.confirmPriority = 'P1';
           })
@@ -776,24 +975,26 @@ struct AgentPage {
       .margin({ top: 6 })
       Button('确认并创建任务工单')
         .width('100%')
+        .height(44)
         .margin({ top: 8 })
-        .backgroundColor('#0B6E4F')
+        .fontColor('#0B0F14')
+        .backgroundColor('#E6FF3B')
         .enabled(!this.busy)
         .onClick(() => {
           this.submitConfirmation(data);
         })
-      Text('工单只做记录，不进入 M3，不产生飞控指令。地点搜索由你显式发起，结果仍需人工选择。')
+      Text('工单只做记录，不会派出飞机。地点搜索由你发起，结果仍需自己选择。')
         .width('100%')
-        .fontSize(11)
-        .fontColor('#7A4E00')
+        .fontSize(13)
+        .fontColor('#5B6573')
         .margin({ top: 6 })
     }
     .width('100%')
-    .padding(12)
+    .padding(16)
     .margin({ top: 8 })
-    .backgroundColor('#FFF8E8')
-    .border({ width: 1, color: '#E7C56B' })
-    .borderRadius(10)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -802,48 +1003,65 @@ struct AgentPage {
     Column() {
       Text(message.role === 'assistant' ? '调度助手' : '你')
         .width('100%')
-        .fontSize(11)
+        .fontSize(12)
         .fontWeight(FontWeight.Medium)
-        .fontColor(message.role === 'assistant' ? '#0B6E4F' : '#355C7D')
+        .fontColor('#5B6573')
+      if (message.traces.length > 0) {
+        Text('工具执行记录')
+          .width('100%')
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+          .margin({ top: 8 })
+        Text(message.state === 'pending' ? '处理中' : '已结束')
+          .width('100%')
+          .fontSize(12)
+          .fontColor('#5B6573')
+          .margin({ top: 2 })
+      }
       ForEach(message.traces, (trace: ToolTrace) => {
         this.traceView(trace)
       }, (trace: ToolTrace) => trace.id)
       if (message.text.length > 0) {
         Text(message.text)
           .width('100%')
-          .fontSize(13)
-          .lineHeight(20)
-          .fontColor('#10231E')
-          .margin({ top: 6 })
+          .fontSize(15)
+          .lineHeight(22)
+          .fontColor('#0B0F14')
+          .margin({ top: 8 })
       }
       if (message.state === 'pending') {
         Text('正在根据工具结果处理…')
           .width('100%')
           .fontSize(11)
-          .fontColor('#52655E')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       if (message.result !== null) {
         if (flightPoint(message) !== null) {
           Button('定位演示轨迹位置')
-            .height(30)
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#355C7D')
+            .height(36)
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.showFocus(flightPoint(message)!, 'AER-01 · 演示轨迹位置');
             })
         }
         ForEach(placePoints(message), (place: PlaceFocus) => {
           Button('定位 · ' + place.name)
-            .height(30)
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#52655E')
+            .height(36)
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.showFocus(place.point, place.name);
             })
-        }, (place: PlaceFocus) => place.name + JSON.stringify(place.point))
+        }, (place: PlaceFocus) => place.name)
         ForEach(message.result.documents, (doc: DocumentExcerpt) => {
           this.documentView(doc)
         }, (doc: DocumentExcerpt) => doc.path + String(doc.start_line))
@@ -869,8 +1087,9 @@ struct AgentPage {
               .fontWeight(FontWeight.Medium)
             Text('任务：' + message.result.task_status!.task_id + '\n场景：' + message.result.task_status!.scenario_id +
               '\n版本：' + showText(message.result.task_status!.plan_version) + '\n执行：' +
-              showText(message.result.task_status!.execution_label) + '\nACK：' +
-              (message.result.task_status!.ack_accepted === null ? '暂无' : String(message.result.task_status!.ack_accepted)))
+              showText(message.result.task_status!.execution_label) + '\n回执：' +
+              (message.result.task_status!.ack_accepted === null ? '暂无' :
+                (message.result.task_status!.ack_accepted ? '已确认' : '未确认')))
               .width('100%')
               .fontSize(11)
               .lineHeight(17)
@@ -879,30 +1098,33 @@ struct AgentPage {
           .width('100%')
           .padding(10)
           .margin({ top: 8 })
-          .backgroundColor('#EEF3F8')
-          .borderRadius(8)
+          .backgroundColor('#F3F6FA')
+          .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
         }
         if (message.result.risk !== null) {
           Column() {
-            Text('变化影响核查 · ' + message.result.risk!.status)
+            Text('变化影响核查 · ' + riskLabel(message.result.risk!.status))
               .width('100%')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-            Text('REV ' + showNumber(message.result.risk!.terrain_revision) + ' · 平面交叠航段：' +
+            Text('平面交叠航段：' +
               String(message.result.risk!.affected_segments.length) + '\n剩余交叠航段：' +
               showNumber(message.result.risk!.remaining_segment_count) + '\n' + message.result.risk!.limitation +
-              '\n来源：' + message.result.risk!.source + (message.result.risk!.stale ? '\n当前地形数据已过期。' : ''))
+              (audienceSource(message.result.risk!.source).length > 0 ? '\n来源：' + audienceSource(message.result.risk!.source) : '') +
+              (message.result.risk!.stale ? '\n当前地形数据已过期。' : ''))
               .width('100%')
               .fontSize(11)
               .lineHeight(17)
               .margin({ top: 4 })
             if (message.result.risk!.focus_point !== null) {
               Button('定位地形变化区域')
-                .height(30)
-                .fontSize(11)
-                .margin({ top: 6 })
-                .backgroundColor('#B54708')
+                .height(36)
+                .fontSize(13)
+                .fontColor('#0B0F14')
+                .margin({ top: 8 })
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
                 .onClick(() => {
                   this.showFocus(message.result!.risk!.focus_point!, '地形变化区域 · 演示');
                 })
@@ -911,15 +1133,18 @@ struct AgentPage {
           .width('100%')
           .padding(10)
           .margin({ top: 8 })
-          .backgroundColor('#FFF4E8')
-          .borderRadius(8)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
+          .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
           if (message.result.risk!.status === 'no_change_data') {
-            Button('注入一次演示地形变化')
-              .height(32)
-              .fontSize(11)
-              .margin({ top: 6 })
-              .backgroundColor('#355C7D')
+            Button('放入一次演示地形变化')
+              .height(40)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .margin({ top: 8 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy)
               .onClick(() => {
                 this.injectDemoTerrain();
@@ -929,30 +1154,236 @@ struct AgentPage {
         if (message.result.clarification !== null) {
           this.clarificationView(message.result.clarification)
         }
-        Text((message.result.provider === 'maas' ? 'MODEL + TOOLS' : 'LOCAL RULES') + ' · ' +
-          message.result.turn_id.slice(0, 8) + ' · 仿真 · 下发关闭')
-          .width('100%')
-          .fontSize(11)
-          .fontColor('#52655E')
-          .margin({ top: 7 })
       }
       if (message.state === 'error') {
         Button('重试本轮问题')
-          .height(32)
-          .margin({ top: 7 })
-          .backgroundColor('#B54708')
+          .height(40)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .enabled(!this.busy)
           .onClick(() => {
             this.retry(message);
           })
       }
     }
-    .width(message.role === 'assistant' ? '96%' : '88%')
-    .padding(12)
-    .margin({ top: 8 })
-    .backgroundColor(message.role === 'assistant' ? '#F2FFFFFF' : '#E4F0FA')
-    .borderRadius(12)
+    .width('100%')
+    .padding(14)
+    .margin({ top: 12 })
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
     .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  promptCard(title: string, subtitle: string, prompt: string) {
+    Row() {
+      Column() {
+        Text(title)
+          .width('100%')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+          .maxLines(1)
+        Text(subtitle)
+          .width('100%')
+          .fontSize(13)
+          .fontColor('#5B6573')
+          .maxLines(1)
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      Text('›')
+        .fontSize(18)
+        .fontColor('#5B6573')
+    }
+    .width('100%')
+    .padding(14)
+    .margin({ top: 12 })
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      this.input = prompt;
+    })
+  }
+
+  @Builder
+  intakeCardView() {
+    if (this.intakeCard !== null) {
+      Column() {
+        Text('航线规划过程')
+          .width('100%')
+          .fontSize(17)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+        Text(this.intakeCard!.routeStatusLabel)
+          .width('100%')
+          .fontSize(13)
+          .fontColor('#5B6573')
+          .margin({ top: 4 })
+        if (this.intakeCard!.origin.length > 0 || this.intakeCard!.destination.length > 0) {
+          Text(this.intakeCard!.origin + ' → ' + this.intakeCard!.destination)
+            .width('100%')
+            .fontSize(14)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+        }
+        if (this.intakeCard!.steps.length === 0) {
+          Text('这条工单没有保存阶段记录。当前只展示接口返回的路线状态。')
+            .width('100%')
+            .fontSize(13)
+            .lineHeight(20)
+            .fontColor('#5B6573')
+            .margin({ top: 8 })
+        } else {
+          Text(String(this.intakeCard!.completedCount) + ' / 6 个阶段已完成 · 缺口 ' +
+            String(this.intakeCard!.phaseGapCount))
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 8 })
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
+            ForEach(this.intakeCard!.chips, (chip: PhaseChip) => {
+              Column() {
+                Text(chip.shortLabel)
+                  .fontSize(12)
+                  .fontColor('#0B0F14')
+                Text(chip.stateLabel)
+                  .fontSize(12)
+                  .fontColor('#5B6573')
+                  .margin({ top: 2 })
+                  .maxLines(1)
+              }
+              .width('31%')
+              .padding(8)
+              .margin({ top: 8 })
+              .backgroundColor('#F3F6FA')
+              .borderRadius(12)
+              .alignItems(HorizontalAlign.Start)
+            }, (chip: PhaseChip) => chip.key)
+          }
+          .width('100%')
+          ForEach(this.intakeCard!.steps, (step: PlanningStepView) => {
+            Column() {
+              Text(step.label + ' · ' + step.statusLabel)
+                .width('100%')
+                .fontSize(14)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+              Text(step.detail)
+                .width('100%')
+                .fontSize(13)
+                .lineHeight(20)
+                .fontColor('#5B6573')
+                .margin({ top: 4 })
+            }
+            .width('100%')
+            .padding(12)
+            .margin({ top: 8 })
+            .backgroundColor('#F3F6FA')
+            .borderRadius(12)
+            .alignItems(HorizontalAlign.Start)
+          }, (step: PlanningStepView) => step.key)
+        }
+        Text('路线结果')
+          .width('100%')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+          .margin({ top: 14 })
+        Text('未下发')
+          .fontSize(12)
+          .fontColor('#0B0F14')
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .margin({ top: 6 })
+          .backgroundColor('#E6FF3B')
+          .borderRadius(999)
+        Text('航线长度 ' + (this.intakeCard!.lengthKm.length > 0 ? this.intakeCard!.lengthKm + ' km' : '还没有长度'))
+          .width('100%')
+          .fontSize(14)
+          .fontColor('#0B0F14')
+          .margin({ top: 8 })
+        Text('预计航时 ' + (this.intakeTiming.length > 0 ? this.intakeTiming + ' 分钟' : '还没有时序'))
+          .width('100%')
+          .fontSize(14)
+          .fontColor('#0B0F14')
+          .margin({ top: 4 })
+        Text('计数转向 ' + (this.intakeTurns.length > 0 ? this.intakeTurns + ' 次' : '还没有时序'))
+          .width('100%')
+          .fontSize(14)
+          .fontColor('#0B0F14')
+          .margin({ top: 4 })
+        Text(this.intakeBasis.length > 0 ? this.intakeBasis :
+          (this.intakeCard!.savedNote.length > 0 ? this.intakeCard!.savedNote : '耗时与转向要等时序接口返回，没有借用其他路线的数字。'))
+          .width('100%')
+          .fontSize(13)
+          .lineHeight(20)
+          .fontColor('#5B6573')
+          .margin({ top: 6 })
+        if (this.intakeCard!.verdict.length > 0) {
+          Text(this.intakeCard!.verdict)
+            .width('100%')
+            .fontSize(13)
+            .lineHeight(20)
+            .fontColor('#0B0F14')
+            .margin({ top: 6 })
+        }
+        if (this.intakeCard!.waypoints.length >= 2) {
+          Button('在地图看这条航线')
+            .width('100%')
+            .height(44)
+            .margin({ top: 10 })
+            .fontColor('#0B0F14')
+            .backgroundColor('#E6FF3B')
+            .onClick(() => {
+              this.showIntakeRoute();
+            })
+          Text('地图会画出这条规划航线。它还没有下发，也不是正在飞行。')
+            .width('100%')
+            .fontSize(13)
+            .lineHeight(20)
+            .fontColor('#5B6573')
+            .margin({ top: 6 })
+        }
+        ForEach(this.intakeCard!.gaps, (gap: GapItem) => {
+          Column() {
+            Text(gap.title)
+              .width('100%')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#0B0F14')
+            Text(gap.impact)
+              .width('100%')
+              .fontSize(13)
+              .lineHeight(20)
+              .fontColor('#5B6573')
+              .margin({ top: 4 })
+          }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
+          .margin({ top: 8 })
+        }, (gap: GapItem) => gap.key)
+      }
+      .width('100%')
+      .padding(16)
+      .margin({ top: 12 })
+      .backgroundColor('#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(24)
+      .alignItems(HorizontalAlign.Start)
+    }
+    if (this.intakeNote.length > 0) {
+      Text(this.intakeNote)
+        .width('100%')
+        .fontSize(13)
+        .fontColor('#5B6573')
+        .margin({ top: 8 })
+    }
   }
 
   @Builder
@@ -990,211 +1421,257 @@ struct AgentPage {
         Row({ space: 8 }) {
           Button('P2 常规')
             .layoutWeight(1)
-            .backgroundColor(this.draft.priority === 'P2' ? '#0B6E4F' : '#82908A')
+            .fontColor('#0B0F14')
+            .backgroundColor(this.draft.priority === 'P2' ? '#E6FF3B' : '#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.updateDraft('priority', 'P2');
             })
           Button('P1 应急')
             .layoutWeight(1)
-            .backgroundColor(this.draft.priority === 'P1' ? '#B54708' : '#82908A')
+            .fontColor('#0B0F14')
+            .backgroundColor(this.draft.priority === 'P1' ? '#E6FF3B' : '#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.updateDraft('priority', 'P1');
             })
         }
         .width('100%')
         .margin({ top: 6 })
-        Text('机型、能量与独立安全校验仍需补充；保存草稿不代表正式下发。修改草稿会使旧路线预览失效。')
+        Text('保存草稿还不是正式任务。修改草稿后，之前的路线预览不再沿用。')
           .width('100%')
-          .fontSize(11)
-          .fontColor('#7A4E00')
+          .fontSize(13)
+          .fontColor('#5B6573')
           .margin({ top: 7 })
         Button('预览几何路线')
           .width('100%')
-          .height(38)
+          .height(44)
           .margin({ top: 8 })
-          .backgroundColor('#355C7D')
+          .fontColor('#0B0F14')
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .enabled(this.draftComplete() && !this.busy)
           .onClick(() => {
             this.send('预览当前任务草稿的几何路线');
           })
         Button(this.savedSignature === JSON.stringify(this.draft) ? '草稿已保存在本机' : '保存本机草稿')
           .width('100%')
-          .height(38)
-          .margin({ top: 6 })
-          .backgroundColor('#0B6E4F')
+          .height(44)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#E6FF3B')
           .enabled(this.draftComplete() && this.savedSignature !== JSON.stringify(this.draft))
           .onClick(() => {
             this.saveDraft();
           })
       }
       .width('100%')
-      .padding(12)
-      .margin({ top: 10 })
-      .backgroundColor('#F0F7F3')
-      .border({ width: 1, color: '#A9C9BA' })
-      .borderRadius(12)
+      .padding(16)
+      .margin({ top: 12 })
+      .backgroundColor('#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(24)
       .alignItems(HorizontalAlign.Start)
     }
   }
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#5207121C' })
+      PageBackdrop()
       Column() {
-        TopBar({ title: 'AERIS 调度助手', showBack: true })
-        Row() {
-          Text(this.connection === 'checking' ? '检查助手服务…' : this.connection === 'offline' ? '助手服务未连接' :
-            this.health !== null && this.health.provider === 'maas' ? '华为云模型接口 · 工具模式' : '本地规则模式 · 模型未接入')
-            .layoutWeight(1)
-            .fontSize(11)
-            .fontColor(this.connection === 'offline' ? '#B42318' : '#D9ECF5')
-          Button('刷新')
-            .height(30)
-            .fontSize(11)
-            .backgroundColor('#355C7D')
-            .onClick(() => {
-              this.refresh();
-            })
+        TopBar({ title: '调度助手', showBack: true })
+        if (this.connection === 'online') {
+          Row() {
+            Text(this.onlineLabel())
+              .layoutWeight(1)
+              .fontSize(13)
+              .fontColor('#5B6573')
+            Button('刷新')
+              .height(32)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor('#E6FF3B')
+              .onClick(() => {
+                this.refresh();
+              })
+          }
+          .width('100%')
+          .padding({ left: 20, right: 20, top: 8, bottom: 4 })
         }
-        .width('100%')
-        .padding({ left: 14, right: 14, top: 5, bottom: 5 })
         if (this.errorText.length > 0) {
           Text(this.errorText)
             .width('100%')
-            .fontSize(11)
-            .fontColor('#7A4E00')
-            .backgroundColor('#E6FFF4D6')
-            .padding(8)
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .backgroundColor('#FFFFFF')
+            .padding(12)
         }
         Scroll(this.scroller) {
           Column() {
             if (this.messages.length === 0) {
-              Text('把意图，变成下一步。')
+              Text('任务有方向，决策有依据。')
                 .width('100%')
                 .fontSize(22)
                 .fontWeight(FontWeight.Medium)
-                .fontColor('#10231E')
-                .margin({ top: 14 })
-              Text('创建配送任务、查询状态、检索项目文档、预览真实 A* 几何路线、分析变化影响。')
-                .width('100%')
-                .fontSize(13)
-                .lineHeight(20)
-                .fontColor('#3D4A45')
+                .fontColor('#0B0F14')
                 .margin({ top: 8 })
-              Text('已接入：\n' + (this.capabilities === null ? '能力清单加载中…' : this.capabilities.available.join('\n')))
+              Text('创建配送任务、检查变化影响，也可以询问当前飞行状态。下面的句子填进输入框，发送后才询问助手。')
                 .width('100%')
-                .fontSize(11)
-                .lineHeight(17)
-                .padding(10)
-                .margin({ top: 10 })
-                .backgroundColor('#E6F7F0')
-                .borderRadius(8)
-              Text('尚未接入：\n' + (this.capabilities === null ? '—' : this.capabilities.pending.join('\n')))
-                .width('100%')
-                .fontSize(11)
-                .lineHeight(17)
-                .padding(10)
+                .fontSize(14)
+                .lineHeight(22)
+                .fontColor('#5B6573')
                 .margin({ top: 8 })
-                .backgroundColor('#FFF4D6')
-                .borderRadius(8)
-              Text('可试：从医疗物资中转站到北区应急中心，配送 1 公斤药品。\n所有工具结果都显示来源；重要操作必须确认。')
-                .width('100%')
-                .fontSize(11)
-                .lineHeight(18)
-                .fontColor('#52655E')
-                .margin({ top: 10 })
+              this.promptCard('规划配送任务', '输入起终点，建立可追溯工单',
+                '从江西农业大学到南昌航空大学，规划配送航线')
+              this.promptCard('解读当前航线', '查看拐点、时间轴与规划依据',
+                '解释当前航线的拐弯、预计耗时，并给我图表')
+              this.promptCard('查询项目能力', '从工具登记与知识库获取依据',
+                '调度助手现在有哪些工具调用？')
             }
             ForEach(this.messages, (message: ChatMessage) => {
               this.messageView(message)
             }, (message: ChatMessage) => message.id)
             if (this.terrain !== null) {
               Column() {
-                Text('演示地形 REV ' + String(this.terrain.revision) + ' · ' + String(this.terrain.count) +
-                  ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m')
+                Text('演示地形 · ' + String(this.terrain.count) + ' 个网格 · 最大高差 ' +
+                  String(this.terrain.maxDelta) + ' 米')
                   .width('100%')
-                  .fontSize(12)
-                  .fontColor('#7A4E00')
+                  .fontSize(14)
+                  .fontColor('#0B0F14')
                 Button('分析这次演示变化对航线的影响')
                   .width('100%')
-                  .height(36)
-                  .margin({ top: 7 })
-                  .backgroundColor('#B54708')
+                  .height(44)
+                  .margin({ top: 8 })
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#E6FF3B')
                   .enabled(!this.busy)
                   .onClick(() => {
                     this.send('分析最新地形变化对当前航线的影响');
                   })
-                Text('合成 DEM，仅用于验证工具链路；不是实测地形、碰撞判定或净空结论。')
+                Text('这是演示用的地形变化，不是实测，也不能当作净空结论。')
                   .width('100%')
-                  .fontSize(11)
-                  .fontColor('#7A4E00')
-                  .margin({ top: 5 })
+                  .fontSize(13)
+                  .fontColor('#5B6573')
+                  .margin({ top: 8 })
               }
               .width('100%')
-              .padding(10)
-              .margin({ top: 8 })
-              .backgroundColor('#FFF4D6')
-              .borderRadius(8)
+              .padding(16)
+              .margin({ top: 12 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
+              .borderRadius(24)
               .alignItems(HorizontalAlign.Start)
             }
             this.draftCard()
+            this.intakeCardView()
             if (this.preview !== null) {
               Column() {
-                Text('几何路线预览 · A*')
+                Text('几何路线已生成')
+                  .width('100%')
+                  .fontSize(17)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor('#0B0F14')
+                Text('未下发')
+                  .fontSize(12)
+                  .fontColor('#0B0F14')
+                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                  .margin({ top: 6 })
+                  .backgroundColor('#E6FF3B')
+                  .borderRadius(999)
+                Text('航线长度 ' + (this.preview.length_m / 1000).toFixed(2) + ' km · ' +
+                  String(this.preview.waypoint_count) + ' 个航点')
                   .width('100%')
                   .fontSize(14)
-                  .fontWeight(FontWeight.Medium)
-                Text('长度 ' + String(this.preview.length_m) + ' m · ' + String(this.preview.waypoint_count) + ' 航点\n' +
-                  this.preview.assumptions)
+                  .fontColor('#0B0F14')
+                  .margin({ top: 8 })
+                Text('预计航时 ' + (this.previewTiming.length > 0 ? this.previewTiming + ' 分钟' : '还没有时序'))
                   .width('100%')
-                  .fontSize(11)
-                  .lineHeight(17)
-                  .margin({ top: 5 })
-                Button('地图展示预览')
+                  .fontSize(14)
+                  .fontColor('#0B0F14')
+                  .margin({ top: 4 })
+                Text('计数转向 ' + (this.previewTurns.length > 0 ? this.previewTurns + ' 次' : '还没有时序'))
+                  .width('100%')
+                  .fontSize(14)
+                  .fontColor('#0B0F14')
+                  .margin({ top: 4 })
+                Text(this.previewBasis.length > 0 ? this.previewBasis : this.preview.assumptions)
+                  .width('100%')
+                  .fontSize(13)
+                  .lineHeight(20)
+                  .fontColor('#5B6573')
+                  .margin({ top: 6 })
+                Button('在地图查看')
                   .width('100%')
                   .height(44)
-                  .margin({ top: 7 })
-                  .backgroundColor('#7C3AED')
+                  .margin({ top: 10 })
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#E6FF3B')
                   .onClick(() => {
                     this.showPreview(this.preview!);
                   })
                 Button('清除预览')
                   .width('100%')
-                  .height(34)
-                  .margin({ top: 5 })
-                  .backgroundColor('#82908A')
+                  .height(40)
+                  .margin({ top: 8 })
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
                   .onClick(() => {
                     this.clearPreview();
                   })
               }
               .width('100%')
-              .padding(12)
-              .margin({ top: 10 })
-              .backgroundColor('#F1EBFA')
-              .borderRadius(12)
+              .padding(16)
+              .margin({ top: 12 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
+              .borderRadius(24)
               .alignItems(HorizontalAlign.Start)
             }
             if (this.messages.length > 0) {
-              Row({ space: 6 }) {
-                Button('查询状态').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('查询当前飞行状态');
-                })
-                Button('地点列表').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('列出已登记地点');
-                })
-                Button('记录摘要').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('总结本次任务记录');
-                })
+              Row({ space: 8 }) {
+                Button('查询状态')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('查询当前飞行状态');
+                  })
+                Button('地点列表')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('列出已登记地点');
+                  })
+                Button('记录摘要')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('总结本次任务记录');
+                  })
               }
               .width('100%')
-              .margin({ top: 10 })
+              .margin({ top: 12 })
             }
           }
           .width('100%')
-          .padding(14)
+          .padding({ left: 20, right: 20, top: 12, bottom: 28 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
-        .scrollBar(BarState.Auto)
+        .scrollBar(BarState.Off)
+        .align(Alignment.Top)
         Column() {
           TextArea({ text: this.input, placeholder: '描述任务，或询问当前风险…' })
             .width('100%')
@@ -1206,24 +1683,30 @@ struct AgentPage {
             })
           Row({ space: 7 }) {
             Button(this.webSearch ? '联网：开' : '联网：关')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor(this.webSearch ? '#0B6E4F' : '#82908A')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor(this.webSearch ? '#E6FF3B' : '#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .onClick(() => {
                 this.webSearch = !this.webSearch;
               })
             Button('导出')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor('#355C7D')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(this.messages.length > 0)
               .onClick(() => {
                 this.exportConversation();
               })
             Button(this.clearArmed ? '确认清空' : '清空')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor(this.clearArmed ? '#B42318' : '#82908A')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor(this.clearArmed ? '#E6FF3B' : '#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy && this.messages.length > 0)
               .onClick(() => {
                 this.clear();
@@ -1232,8 +1715,10 @@ struct AgentPage {
             Button(this.busy ? '停止' : '发送')
               .width(76)
               .height(44)
-              .backgroundColor(this.busy ? '#B54708' : '#0B6E4F')
-              .enabled(this.busy || this.input.trim().length > 0)
+              .fontColor('#0B0F14')
+              .backgroundColor(this.busy ? '#FFFFFF' : '#E6FF3B')
+              .border({ width: 1, color: '#E7EBF1' })
+              .enabled(this.busy || (this.connection === 'online' && this.input.trim().length > 0))
               .onClick(() => {
                 if (this.busy) {
                   this.stop();
@@ -1244,18 +1729,11 @@ struct AgentPage {
           }
           .width('100%')
           .margin({ top: 6 })
-          Text('演示 · dispatch_enabled=false · 密钥只留在服务端')
-            .width('100%')
-            .fontSize(11)
-            .fontColor('#355C7D')
-            .backgroundColor('#E6F0F6')
-            .borderRadius(4)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-            .margin({ top: 5 })
         }
         .width('100%')
         .padding(12)
-        .backgroundColor('#F2FFFFFF')
+        .backgroundColor('#FFFFFF')
+        .border({ width: { top: 1 }, color: '#E7EBF1' })
       }
       .width('100%')
       .height('100%')

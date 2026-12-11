@@ -24,9 +24,19 @@ export class AlertStore {
   static list(): LocalAlert[] {
     const copy: LocalAlert[] = [];
     for (let i = 0; i < AlertStore.items.length; i++) {
-      copy.push(AlertStore.items[i]);
+      if (!AlertStore.noise(AlertStore.items[i])) {
+        copy.push(AlertStore.items[i]);
+      }
     }
     return copy;
+  }
+
+  private static noise(alert: LocalAlert): boolean {
+    const text = alert.scope + alert.title + alert.detail;
+    if (text.indexOf('网络请求失败') >= 0 || text.indexOf('助手连接') >= 0) {
+      return true;
+    }
+    return false;
   }
 
   static add(kind: string, title: string, detail: string, scope: string): void {
@@ -88,6 +98,6 @@ export class AlertStore {
   }
 
   private static publishCount(): void {
-    AppStorage.setOrCreate('alertCount', AlertStore.items.length);
+    AppStorage.setOrCreate('alertCount', AlertStore.list().length);
   }
 }

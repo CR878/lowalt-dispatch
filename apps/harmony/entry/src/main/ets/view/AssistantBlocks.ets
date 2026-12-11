@@ -1,3 +1,4 @@
+import { audienceSource } from '../model/assistant_activity';
 import type { MetricItem, PresentationBlock, PreviewRoute, RoutePointFocus, TimelineItem } from '../model/assistant_types';
 import { FOCUS_DISABLED_HINT } from '../model/drill_preview';
 import { AssistantChart } from './AssistantChart';
@@ -22,20 +23,23 @@ export struct AssistantBlockView {
             Row() {
               Text(item.label)
                 .fontSize(12)
-                .fontColor('#52655E')
+                .fontColor('#5B6573')
                 .layoutWeight(1)
               Text(item.value === null ? '未知' : String(item.value) + ' ' + item.unit)
                 .fontSize(14)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(item.value === null ? '#7A4E00' : '#0B6E4F')
+                .fontColor('#0B0F14')
             }
             .width('100%')
             .margin({ top: 6 })
           }, (item: MetricItem) => item.label)
         }
         if (this.block.type === 'chart' && this.block.chart !== null) {
-          AssistantChart({ chart: this.block.chart })
-            .margin({ top: 8 })
+          Column() {
+            AssistantChart({ chart: this.block.chart })
+          }
+          .width('100%')
+          .margin({ top: 8 })
         }
         if (this.block.type === 'table') {
           Row() {
@@ -70,18 +74,20 @@ export struct AssistantBlockView {
                 .width('100%')
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(item.level === 'warning' ? '#B54708' : '#10231E')
+                .fontColor('#0B0F14')
               Text(item.detail)
                 .width('100%')
-                .fontSize(11)
-                .fontColor('#52655E')
+                .fontSize(12)
+                .fontColor('#5B6573')
                 .margin({ top: 2 })
               if (item.focus !== null) {
                 Button('定位航点 ' + String(item.focus.waypoint))
-                  .height(30)
-                  .fontSize(11)
+                  .height(36)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
                   .margin({ top: 4 })
-                  .backgroundColor('#355C7D')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
                   .enabled(this.canFocus(item.focus))
                   .onClick(() => {
                     if (item.focus !== null && this.canFocus(item.focus)) {
@@ -100,7 +106,7 @@ export struct AssistantBlockView {
             .width('100%')
             .padding({ left: 8 })
             .margin({ top: 7 })
-            .border({ width: { left: 2 }, color: item.level === 'warning' ? '#B54708' : '#0B6E4F' })
+            .border({ width: { left: 2 }, color: '#E7EBF1' })
             .alignItems(HorizontalAlign.Start)
           }, (item: TimelineItem, index: number) => String(index) + ':' + item.time + item.title)
         }
@@ -111,35 +117,38 @@ export struct AssistantBlockView {
             .margin({ top: 6 })
           Button('在地图展示这条几何预览')
             .width('100%')
-            .height(36)
+            .height(44)
             .margin({ top: 8 })
-            .backgroundColor('#7C3AED')
+            .fontColor('#0B0F14')
+            .backgroundColor('#E6FF3B')
             .onClick(() => {
               if (this.block !== null && this.block.route !== null) {
                 this.onRoute(this.block.route);
               }
             })
         }
-        Text(this.block.source + (this.block.as_of === null ? '' : ' · ' + this.block.as_of))
-          .width('100%')
-          .fontSize(11)
-          .fontColor('#52655E')
-          .margin({ top: 8 })
+        if (audienceSource(this.block.source).length > 0) {
+          Text('来源：' + audienceSource(this.block.source))
+            .width('100%')
+            .fontSize(12)
+            .fontColor('#5B6573')
+            .margin({ top: 8 })
+        }
         if (this.block.note.length > 0) {
           Text(this.block.note)
             .width('100%')
             .fontSize(11)
             .lineHeight(16)
-            .fontColor('#52655E')
+            .fontColor('#5B6573')
             .margin({ top: 4 })
         }
       }
       .width('100%')
       .padding(12)
       .margin({ top: 8 })
-      .backgroundColor('#F0F7F3')
-      .border({ width: 1, color: '#D5E0DA' })
-      .borderRadius(10)
+      .backgroundColor('#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(16)
       .alignItems(HorizontalAlign.Start)
     }
   }

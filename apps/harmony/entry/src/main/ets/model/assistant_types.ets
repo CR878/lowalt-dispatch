@@ -99,6 +99,8 @@ export interface PreviewRoute {
   source: string;
   assumptions: string;
   dispatch_enabled: boolean;
+  /** 航点由经纬度换算而来。时序不能按局部米制再算一遍。 */
+  geographic: boolean;
 }
 
 export interface RiskSegment {
@@ -366,6 +368,9 @@ export interface TurnRequest {
 
 export function toolLabel(name: string): string {
   switch (name) {
+    case 'inspect_mission_plan': return '复核工单航线、天气与备降依据';
+    case 'explain_route_details': return '解读航线时间轴、拐点与飞机数量依据';
+    case 'get_task_evidence': return '读取冻结任务证据';
     case 'search_project_docs': return '检索项目文档';
     case 'get_flight_status': return '读取遥测快照';
     case 'get_task_status': return '查询当前联调任务';
@@ -377,7 +382,8 @@ export function toolLabel(name: string): string {
     case 'get_capabilities': return '检查接入能力';
     case 'resolve_real_place': return '解析地点坐标';
     case 'get_weather_forecast': return '读取时段天气预报';
-    case 'get_airspace_zones': return '列出草稿限制区';
+    case 'get_airspace_zones': return '读取空域约束快照';
+    case 'inspect_airspace_constraints': return '核查任务禁飞区与航段冲突';
     case 'create_task_intake': return '确认/生成任务工单';
     case 'get_intake_overview': return '汇总工单图表数据';
     default: return '工具调用';

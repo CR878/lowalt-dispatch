@@ -1,29 +1,34 @@
-/** 鸿蒙视觉规范 v1。地图画布架构以地图可信度 v1.1 为准，色板以本文件为准。 */
+/** 鸿蒙视觉规范 v2。版式留白参照浅色卡片，配色为白底与柠檬黄。地图叠层颜色不跟界面主色走。 */
 
-export const brandPrimary: string = '#0B6E4F';
-export const brandPressed: string = '#095A41';
-export const brandSoft: string = '#E6F7F0';
+export const pageBg: string = '#F3F6FA';
+export const brandPrimary: string = '#E6FF3B';
+export const brandPressed: string = '#D3F11F';
+export const brandInk: string = '#0B0F14';
+export const brandSoft: string = '#F7FFC4';
 
-export const actionSecondary: string = '#2F4A5C';
+export const actionSecondary: string = '#FFFFFF';
+export const ok: string = '#34C759';
+export const hairline: string = '#E7EBF1';
+
 export const warningText: string = '#7A4E00';
 export const warningBg: string = '#FFF4D6';
 
 export const simulationText: string = '#7A2E0E';
 export const simulationBg: string = '#FDE7D9';
 
-export const demoText: string = '#355C7D';
-export const demoBg: string = '#E6F0F6';
+export const demoText: string = '#5B6573';
+export const demoBg: string = '#F3F6FA';
 
-export const inkPrimary: string = '#10231E';
-export const inkSecondary: string = '#52655E';
-export const inkTertiary: string = '#7A8A84';
+export const inkPrimary: string = '#0B0F14';
+export const inkSecondary: string = '#5B6573';
+export const inkTertiary: string = '#8B95A3';
 
-export const surfaceCard: string = '#F5FFFFFF';
-export const surfaceCardMuted: string = '#E8F2EE';
-export const surfaceTopBar: string = '#F0FFFFFF';
+export const surfaceCard: string = '#FFFFFF';
+export const surfaceCardMuted: string = '#F3F6FA';
+export const surfaceTopBar: string = '#F3F6FA';
 
-export const scrimStrong: string = '#CC07121C';
-export const scrimSoft: string = '#7307121C';
+export const scrimStrong: string = '#E6F3F6FA';
+export const scrimSoft: string = '#B3F3F6FA';
 
 export const typeDisplay: number = 28;
 export const typeTitle: number = 20;
@@ -32,10 +37,11 @@ export const typeBody: number = 14;
 export const typeBodySm: number = 12;
 export const typeCaption: number = 11;
 
-export const radiusCard: number = 16;
-export const radiusPanel: number = 14;
-export const radiusButton: number = 12;
-export const radiusChip: number = 10;
+export const radiusCard: number = 24;
+export const radiusPanel: number = 18;
+export const radiusThumb: number = 16;
+export const radiusButton: number = 999;
+export const radiusChip: number = 999;
 export const touchMin: number = 44;
 
 export const mapRoute: string = '#0B6E4F';

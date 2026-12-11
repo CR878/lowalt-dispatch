@@ -54,7 +54,6 @@ function sanitizeRelativePath(rawUrl: string): string {
  */
 @Component
 export struct Drone3DBackground {
-  @Prop scrimColor: string = '#4D07121C';
   @StorageLink('bg3dEnabled') @Watch('onBgToggle') bg3dEnabled: boolean = true;
   private controller: webview.WebviewController = new webview.WebviewController();
   private pageReady: boolean = false;
@@ -122,20 +121,19 @@ export struct Drone3DBackground {
 
   build() {
     Stack() {
-      // 底层深空渐变底色（WebGL 初始化前与关闭 3D 背景时兜底）
       Column()
         .width('100%')
         .height('100%')
         .linearGradient({
           direction: GradientDirection.Bottom,
-          colors: [['#0B3D32', 0.0], ['#12382C', 0.48], ['#071812', 1.0]]
+          colors: [['#CFE4FF', 0.0], ['#F4F9FF', 1.0]]
         })
 
       if (this.bg3dEnabled) {
         Web({ src: ENTRY_URL, controller: this.controller })
           .width('100%')
           .height('100%')
-          .backgroundColor('#07111A')
+          .backgroundColor('#00000000')
           .javaScriptAccess(true)
           .domStorageAccess(true)
           .fileAccess(false)
@@ -154,13 +152,6 @@ export struct Drone3DBackground {
             this.syncPausedState();
           })
       }
-
-      // 柔和暗色遮罩，确保前景卡片与文字在零件拆解运动时依然清晰易读
-      Column()
-        .width('100%')
-        .height('100%')
-        .backgroundColor(this.scrimColor)
-        .hitTestBehavior(HitTestMode.None)
 
     }
     .width('100%')

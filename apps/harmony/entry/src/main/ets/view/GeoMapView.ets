@@ -1,7 +1,7 @@
 import { map, mapCommon, MapComponent } from '@kit.MapKit';
 import { MapFrameStore } from '../common/MapFrame';
 import { enuToLngLat, lngLatToEnu } from '../common/EnuGeo';
-import { collectBounds } from '../model/map_math';
+import { viewBounds } from '../model/map_math';
 import { GeoPolygon, LandingSite, Position } from '../model/types';
 
 function emitTier(event: string): void {
@@ -391,8 +391,7 @@ export struct GeoMapView {
     if (this.mapController === undefined || !this.gcjReady) {
       return;
     }
-    const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
-    const bounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
+    const bounds = viewBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, MapFrameStore.preview);
     const sw = enuToLngLat([bounds.minX, bounds.minY]);
     const ne = enuToLngLat([bounds.maxX, bounds.maxY]);
     const pad = (ne[1] - sw[1]) * 0.45;
@@ -410,8 +409,7 @@ export struct GeoMapView {
 
   private zoomBy(delta: number): void {
     this.zoomLevel = Math.max(10, Math.min(18, this.zoomLevel + delta));
-    const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
-    const bounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
+    const bounds = viewBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, MapFrameStore.preview);
     const mid = this.toGcj((bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2);
     this.moveTo(mid, this.zoomLevel);
   }
