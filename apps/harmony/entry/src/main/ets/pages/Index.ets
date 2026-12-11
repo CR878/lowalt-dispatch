@@ -1,8 +1,9 @@
 import { router } from '@kit.ArkUI';
 import { AlertStore } from '../client/AlertStore';
 import { Repository } from '../client/Repository';
-import { SettingsStore } from '../client/SettingsStore';
-import { Health } from '../model/types';
+import { Health, Task } from '../model/types';
+import { showPosition } from '../model/show';
+import { BottomNav } from '../view/BottomNav';
 import { Drone3DBackground } from '../view/Drone3DBackground';
 
 @Entry
@@ -14,6 +15,7 @@ struct Index {
   @State healthText: string = '检查中';
   @State statusNote: string = '';
   @State refreshing: boolean = false;
+  @State tasks: Task[] = [];
   private healthTimer: number = -1;
   private scroller: Scroller = new Scroller();
 
@@ -33,6 +35,7 @@ struct Index {
 
   onPageShow(): void {
     this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    this.reloadTasks();
   }
 
   private reloadStatus(): void {
@@ -54,124 +57,129 @@ struct Index {
     });
   }
 
-  private handleChip(kind: string): void {
-    if (kind === 'background') {
-      SettingsStore.setBg3dEnabled(!this.bg3dEnabled);
-    }
+  private reloadTasks(): void {
+    Repository.get().listTasks().then((tasks: Task[]) => {
+      this.tasks = tasks;
+    }).catch((_err: Object) => {
+      this.tasks = [];
+    });
   }
 
-  private handleEntry(entryKey: string): void {
-    if (entryKey === 'tasks') {
-      router.pushUrl({ url: 'pages/TaskListPage' });
-      return;
-    }
-    if (entryKey === 'create') {
-      router.pushUrl({ url: 'pages/TaskCreatePage' });
-      return;
-    }
-    if (entryKey === 'map') {
-      router.pushUrl({ url: 'pages/MapPage' });
-      return;
-    }
-    if (entryKey === 'alerts') {
-      router.pushUrl({ url: 'pages/AlertsPage' });
-      return;
-    }
-    if (entryKey === 'settings') {
-      router.pushUrl({ url: 'pages/SettingsPage' });
-      return;
-    }
-    if (entryKey === 'shenzhen') {
-      router.pushUrl({ url: 'pages/ShenzhenPage' });
+  private open(url: string, params?: Object): void {
+    if (params === undefined) {
+      router.pushUrl({ url: url });
+    } else {
+      router.pushUrl({ url: url, params: params });
     }
   }
 
   @Builder
-  statusChip(text: string, kind: string) {
-    Text(text)
-      .height(32)
-      .maxLines(1)
-      .fontSize(12)
-      .fontColor('#0B0F14')
-      .backgroundColor(kind === 'background' && this.bg3dEnabled ? '#E6FF3B' : '#FFFFFF')
-      .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
-      .padding({ left: 12, right: 12 })
-      .onClick(() => {
-        this.handleChip(kind);
-      })
-  }
-
-  @Builder
-  sectionTitle(title: string) {
-    Text(title)
-      .fontSize(17)
-      .fontWeight(FontWeight.Medium)
-      .fontColor('#0B0F14')
-      .width('100%')
-      .margin({ top: 20, bottom: 12 })
-  }
-
-  @Builder
-  capsule(title: string, subtitle: string, badge: string, entryKey: string) {
-    Row() {
-      Column() {
-        Text(title)
-          .width('100%')
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#0B0F14')
-        Text(subtitle)
-          .width('100%')
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontSize(12)
-          .fontColor('#5B6573')
-          .margin({ top: 4 })
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start)
-
-      Text(badge)
+  specCell(label: string, value: string) {
+    Column() {
+      Text(label)
         .fontSize(12)
         .fontColor('#5B6573')
-        .margin({ left: 8 })
+      Text(value)
+        .fontSize(17)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#0B0F14')
+        .margin({ top: 4 })
+        .maxLines(1)
+    }
+    .layoutWeight(1)
+    .alignItems(HorizontalAlign.Center)
+    .padding({ top: 12, bottom: 12 })
+  }
+
+  @Builder
+  taskRow(task: Task) {
+    Row() {
+      Text('单')
+        .width(36)
+        .height(36)
+        .textAlign(TextAlign.Center)
+        .fontSize(14)
+        .fontColor('#0B0F14')
+        .backgroundColor('#F3F6FA')
+        .borderRadius(16)
+      Column() {
+        Text(task.task_id)
+          .width('100%')
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+          .maxLines(1)
+        Text('起点 ' + showPosition(task.origin))
+          .width('100%')
+          .fontSize(12)
+          .fontColor('#5B6573')
+          .maxLines(1)
+          .margin({ top: 2 })
+      }
+      .layoutWeight(1)
+      .margin({ left: 12 })
+      .alignItems(HorizontalAlign.Start)
+      Text('›')
+        .fontSize(20)
+        .fontColor('#5B6573')
     }
     .width('100%')
-    .height(72)
-    .padding({ left: 16, right: 16 })
+    .padding(14)
     .margin({ bottom: 12 })
     .backgroundColor('#FFFFFF')
     .border({ width: 1, color: '#E7EBF1' })
     .borderRadius(24)
-    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(VerticalAlign.Center)
     .onClick(() => {
-      this.handleEntry(entryKey);
+      this.open('pages/TaskDetailPage', { taskId: task.task_id });
+    })
+    .stateStyles({
+      pressed: { .opacity(0.72) },
+      normal: { .opacity(1) }
+    })
+  }
+
+  @Builder
+  entryTile(title: string, subtitle: string, url: string) {
+    Column() {
+      Text(title)
+        .width('100%')
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#0B0F14')
+      Text(subtitle)
+        .width('100%')
+        .fontSize(12)
+        .fontColor('#5B6573')
+        .margin({ top: 4 })
+    }
+    .width('100%')
+    .height(88)
+    .padding(14)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Start)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .onClick(() => {
+      this.open(url);
+    })
+    .stateStyles({
+      pressed: { .opacity(0.72) },
+      normal: { .opacity(1) }
     })
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
+      Scroll(this.scroller) {
         Column() {
           Row() {
-            Column() {
-              Text('AERIS')
-                .fontSize(13)
-                .fontWeight(FontWeight.Medium)
-                .letterSpacing(3)
-                .fontColor('#0B0F14')
-              Text('低空任务调度')
-                .fontSize(28)
-                .fontWeight(FontWeight.Bold)
-                .fontColor('#0B0F14')
-                .margin({ top: 6 })
-            }
-            .alignItems(HorizontalAlign.Start)
+            Text('AERIS')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .letterSpacing(4)
+              .fontColor('#0B0F14')
             Blank()
             Text('仿真演示')
               .fontSize(12)
@@ -179,83 +187,142 @@ struct Index {
               .backgroundColor('#FFFFFF')
               .border({ width: 1, color: '#E7EBF1' })
               .borderRadius(999)
-              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+            Text('设')
+              .width(36)
+              .height(36)
+              .margin({ left: 8 })
+              .textAlign(TextAlign.Center)
+              .fontSize(14)
+              .fontColor('#0B0F14')
+              .backgroundColor('#E7EBF1')
+              .borderRadius(18)
+              .onClick(() => {
+                this.open('pages/SettingsPage');
+              })
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
 
-          Column() {
-            Row() {
-              Circle()
-                .width(8)
-                .height(8)
-                .fill('#34C759')
-                .margin({ right: 8 })
-              Text('运行状态')
-                .fontSize(17)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#0B0F14')
-              Blank()
-              Text(this.healthText)
-                .fontSize(13)
-                .fontColor('#5B6573')
-            }
+          Text('低空任务调度')
             .width('100%')
-            if (this.statusNote.length > 0) {
-              Text(this.statusNote)
-                .width('100%')
-                .maxLines(2)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .fontSize(12)
-                .fontColor('#5B6573')
-                .margin({ top: 8 })
-            }
-            Row() {
-              this.statusChip(this.bg3dEnabled ? '3D 背景：开' : '3D 背景：关', 'background')
-            }
-            .width('100%')
-            .margin({ top: 12 })
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#0B0F14')
+            .margin({ top: 16 })
+          Row() {
+            Circle()
+              .width(8)
+              .height(8)
+              .fill('#34C759')
+            Text(this.healthText)
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ left: 8 })
           }
           .width('100%')
-          .padding(16)
+          .margin({ top: 8 })
+          if (this.statusNote.length > 0) {
+            Text(this.statusNote)
+              .width('100%')
+              .fontSize(12)
+              .fontColor('#5B6573')
+              .margin({ top: 6 })
+              .maxLines(2)
+          }
+
+          Stack() {
+            Drone3DBackground()
+          }
+          .width('100%')
+          .height(220)
           .margin({ top: 20 })
+          .borderRadius(24)
+          .clip(true)
+
+          Row() {
+            this.specCell('任务', String(this.tasks.length))
+            Column().width(1).height(36).backgroundColor('#E7EBF1')
+            this.specCell('告警', String(this.alertCount))
+            Column().width(1).height(36).backgroundColor('#E7EBF1')
+            this.specCell('状态', this.healthText)
+          }
+          .width('100%')
+          .margin({ top: 16 })
           .backgroundColor('#FFFFFF')
           .border({ width: 1, color: '#E7EBF1' })
           .borderRadius(24)
-          .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
-          .alignItems(HorizontalAlign.Start)
-        }
-        .width('100%')
-        .padding({ left: 20, right: 20, top: 20, bottom: 8 })
 
-        Refresh({ refreshing: $$this.refreshing }) {
-          Scroll(this.scroller) {
-            Column() {
-              this.sectionTitle('功能')
-              this.capsule('任务列表', '查看任务', '进入', 'tasks')
-              this.capsule('新建任务', '填写起终点', '进入', 'create')
-              this.capsule('告警', String(this.alertCount) + ' 条', '查看', 'alerts')
-              this.capsule('设置', '连接与背景', '进入', 'settings')
-              this.capsule('地图', '街道与卫星', '进入', 'map')
-              this.capsule('深圳湾三维', '湾区场景', '进入', 'shenzhen')
-            }
-            .width('100%')
-            .padding({ left: 20, right: 20, bottom: 24 })
+          Row() {
+            Text('任务')
+              .fontSize(17)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#0B0F14')
+            Blank()
+            Text('全部')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .onClick(() => {
+                this.open('pages/TaskListPage');
+              })
           }
           .width('100%')
-          .height('100%')
-          .scrollBar(BarState.Auto)
+          .margin({ top: 24, bottom: 12 })
+
+          if (this.tasks.length === 0) {
+            Text('还没有任务。')
+              .width('100%')
+              .fontSize(14)
+              .fontColor('#5B6573')
+              .margin({ bottom: 12 })
+          }
+          ForEach(this.tasks.slice(0, 3), (task: Task) => {
+            this.taskRow(task)
+          }, (task: Task) => task.task_id)
+
+          Text('去看看')
+            .width('100%')
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#0B0F14')
+            .margin({ top: 8, bottom: 12 })
+          Row({ space: 12 }) {
+            this.entryTile('地图', '街道与卫星', 'pages/MapPage')
+              .layoutWeight(1)
+            this.entryTile('深圳湾三维', '湾区场景', 'pages/ShenzhenPage')
+              .layoutWeight(1)
+          }
+          .width('100%')
+          this.entryTile('告警', String(this.alertCount) + ' 条', 'pages/AlertsPage')
+            .margin({ top: 12 })
+
+          Button('新建任务')
+            .width('100%')
+            .height(56)
+            .margin({ top: 20, bottom: 12 })
+            .backgroundColor('#E6FF3B')
+            .fontColor('#0B0F14')
+            .fontSize(16)
+            .borderRadius(999)
+            .onClick(() => {
+              this.open('pages/TaskCreatePage');
+            })
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
         }
-        .layoutWeight(1)
-        .onRefreshing(() => {
-          this.refreshing = true;
-          this.reloadStatus();
-        })
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 16 })
       }
-      .width('100%')
-      .height('100%')
+      .layoutWeight(1)
+      .scrollBar(BarState.Off)
+      .align(Alignment.Top)
+
+      BottomNav({ current: 'home' })
     }
     .width('100%')
     .height('100%')
+    .backgroundColor('#F3F6FA')
   }
 }

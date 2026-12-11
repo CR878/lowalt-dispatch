@@ -61,6 +61,7 @@ import {
 } from '../theme/DesignTokens';
 import { EnuSketchCanvas } from '../view/EnuSketchCanvas';
 import { GeoMapView } from '../view/GeoMapView';
+import { BottomNav } from '../view/BottomNav';
 import { TopBar } from '../view/TopBar';
 import { WebGeoMap } from '../view/WebGeoMap';
 
@@ -802,16 +803,11 @@ struct MapPage {
         if (this.drillDetailOpen) {
           Scroll() {
             Column() {
-              Text(this.drillProfile.timing_source)
+              Text('示例时刻，不是实时飞行。')
                 .width('100%')
                 .fontSize(typeCaption)
                 .fontColor(inkSecondary)
                 .margin({ top: 4 })
-              Text(this.drillProfile.limitation)
-                .width('100%')
-                .fontSize(typeCaption)
-                .fontColor(inkSecondary)
-                .margin({ top: 2 })
               if (this.drillNotice.length > 0) {
                 Text(this.drillNotice)
                   .width('100%')
@@ -835,7 +831,7 @@ struct MapPage {
                     this.commitSpeed(value);
                   })
               } else {
-                Text('示例样例使用文件中的时刻，手机端不重算地速。')
+                Text('时刻来自示例，不在手机上重算。')
                   .width('100%')
                   .fontSize(typeCaption)
                   .fontColor(inkSecondary)
@@ -1215,6 +1211,7 @@ struct MapPage {
       .padding(12)
       .backgroundColor(surfaceCard)
     }
+      BottomNav({ current: 'map' })
     }
     .width('100%')
     .height('100%')

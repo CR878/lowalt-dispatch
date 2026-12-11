@@ -16,11 +16,11 @@ import {
   Task
 } from '../model/types';
 import { TopBar } from '../view/TopBar';
-import { Drone3DBackground } from '../view/Drone3DBackground';
 
 @Component
 struct Field {
   @Prop label: string = '';
+  @Prop hint: string = '';
   @Link text: string;
 
   build() {
@@ -28,7 +28,7 @@ struct Field {
       Text(this.label)
         .fontSize(13)
         .fontColor('#5B6573')
-      TextInput({ text: this.text })
+      TextInput({ text: this.text, placeholder: this.hint })
         .width('100%')
         .height(40)
         .margin({ top: 4 })
@@ -54,6 +54,9 @@ struct CheckRow {
     Row() {
       Checkbox()
         .select(this.checked)
+        .selectedColor('#E6FF3B')
+        .unselectedColor('#E7EBF1')
+        .mark({ strokeColor: '#0B0F14', strokeWidth: 2 })
         .onChange((on: boolean) => {
           this.onToggle(this.itemId, on);
         })
@@ -81,7 +84,7 @@ struct TaskCreatePage {
   @State destY: string = '2750';
   @State destAlt: string = '30';
   @State payload: string = '1';
-  @State vehicleType: string = 'placeholder';
+  @State vehicleType: string = '';
   @State initialEnergy: string = '100';
   @State reserveEnergy: string = '20';
   @State timeLimit: string = '';
@@ -167,7 +170,7 @@ struct TaskCreatePage {
       origin: origin,
       destination: destination,
       payload_kg: this.readNumber(this.payload, '载荷'),
-      vehicle_type: this.vehicleType.trim(),
+      vehicle_type: this.vehicleType.trim().length === 0 ? 'placeholder' : this.vehicleType.trim(),
       initial_energy_wh: this.readNumber(this.initialEnergy, '初始能量'),
       reserve_energy_wh: this.readNumber(this.reserveEnergy, '保留能量'),
       time_limit_s: limitText.length === 0 ? null : this.readNumber(limitText, '时限'),
@@ -272,9 +275,7 @@ struct TaskCreatePage {
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
         TopBar({ title: '新建任务', showBack: true })
         Scroll() {
           Column() {
@@ -318,9 +319,7 @@ struct TaskCreatePage {
       }
       .width('100%')
       .height('100%')
-    }
-    .width('100%')
-    .height('100%')
+      .backgroundColor('#F3F6FA')
   }
 
   @Builder
@@ -366,13 +365,16 @@ struct TaskCreatePage {
       })
     Field({ label: '终点高度（米）', text: $destAlt })
     Field({ label: '载荷（千克）', text: $payload })
-    Field({ label: '机型', text: $vehicleType })
+    Field({ label: '机型', text: $vehicleType, hint: '未指定' })
     Field({ label: '初始能量（瓦时）', text: $initialEnergy })
     Field({ label: '保留能量（瓦时）', text: $reserveEnergy })
     Field({ label: '时限（秒，可留空）', text: $timeLimit })
     Row() {
       Checkbox()
         .select(this.simulated)
+        .selectedColor('#E6FF3B')
+        .unselectedColor('#E7EBF1')
+        .mark({ strokeColor: '#0B0F14', strokeWidth: 2 })
         .onChange((on: boolean) => {
           this.simulated = on;
         })

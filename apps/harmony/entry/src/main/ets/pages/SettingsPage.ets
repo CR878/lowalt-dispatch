@@ -5,7 +5,7 @@ import { Repository } from '../client/Repository';
 import { AppSettings, DEFAULT_API_BASE, DEFAULT_ASSISTANT_BASE, SettingsStore } from '../client/SettingsStore';
 import { AssistantHealth } from '../model/assistant_types';
 import { Health } from '../model/types';
-import { Drone3DBackground } from '../view/Drone3DBackground';
+import { BottomNav } from '../view/BottomNav';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -88,9 +88,7 @@ struct SettingsPage {
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
         TopBar({ title: '设置', showBack: true })
         Scroll() {
           Column() {
@@ -104,6 +102,8 @@ struct SettingsPage {
                   .fontColor('#5B6573')
                   .layoutWeight(1)
                 Toggle({ type: ToggleType.Switch, isOn: this.bg3dEnabled })
+                  .selectedColor('#E6FF3B')
+                  .switchPointColor('#0B0F14')
                   .onChange((isOn: boolean) => {
                     this.bg3dEnabled = isOn;
                     SettingsStore.setBg3dEnabled(isOn);
@@ -129,6 +129,7 @@ struct SettingsPage {
               Row() {
                 Radio({ value: 'mock', group: 'source' })
                   .checked(this.mode === 'mock')
+                  .radioStyle({ checkedBackgroundColor: '#0B0F14' })
                   .onChange((on: boolean) => {
                     if (on) {
                       this.mode = 'mock';
@@ -141,6 +142,7 @@ struct SettingsPage {
               Row() {
                 Radio({ value: 'http', group: 'source' })
                   .checked(this.mode === 'http')
+                  .radioStyle({ checkedBackgroundColor: '#0B0F14' })
                   .onChange((on: boolean) => {
                     if (on) {
                       this.mode = 'http';
@@ -251,11 +253,10 @@ struct SettingsPage {
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
-      }
-      .width('100%')
-      .height('100%')
+      BottomNav({ current: 'settings' })
     }
     .width('100%')
     .height('100%')
+    .backgroundColor('#F3F6FA')
   }
 }

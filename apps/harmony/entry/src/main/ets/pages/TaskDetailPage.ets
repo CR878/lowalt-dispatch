@@ -2,7 +2,7 @@ import { router } from '@kit.ArkUI';
 import { AlertStore } from '../client/AlertStore';
 import { Repository } from '../client/Repository';
 import { ApiError } from '../model/errors';
-import { showBool, showNumber, showPosition, showText } from '../model/show';
+import { showPosition, showText } from '../model/show';
 import {
   LandingSite,
   MarginView,
@@ -13,7 +13,6 @@ import {
   Task
 } from '../model/types';
 import { TopBar } from '../view/TopBar';
-import { Drone3DBackground } from '../view/Drone3DBackground';
 
 interface DetailParams {
   taskId?: string;
@@ -106,9 +105,7 @@ struct TaskDetailPage {
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
         TopBar({ title: '任务详情', showBack: true })
         Scroll() {
           Column() {
@@ -163,9 +160,7 @@ struct TaskDetailPage {
       }
       .width('100%')
       .height('100%')
-    }
-    .width('100%')
-    .height('100%')
+      .backgroundColor('#F3F6FA')
   }
 
   @Builder
@@ -184,17 +179,17 @@ struct TaskDetailPage {
         Text('终点 ' + showPosition(this.task.destination))
           .fontSize(13)
           .margin({ top: 2 })
-        Text('载荷 ' + String(this.task.payload_kg) + ' kg，机型 ' + this.task.vehicle_type)
+        Text('载荷 ' + String(this.task.payload_kg) + ' 千克' + vehicleLabel(this.task.vehicle_type))
           .fontSize(13)
           .margin({ top: 4 })
-        Text('初始能量 ' + String(this.task.initial_energy_wh) + ' Wh，保留 ' +
-          String(this.task.reserve_energy_wh) + ' Wh')
+        Text('初始能量 ' + String(this.task.initial_energy_wh) + ' 瓦时，保留 ' +
+          String(this.task.reserve_energy_wh) + ' 瓦时')
           .fontSize(13)
           .margin({ top: 2 })
-        Text('时限 ' + showNumber(this.task.time_limit_s) + ' 秒')
+        Text('时限 ' + (this.task.time_limit_s === null ? '不限' : String(this.task.time_limit_s) + ' 秒'))
           .fontSize(13)
           .margin({ top: 2 })
-        Text(this.task.provenance.is_simulated ? 'is_simulated：true' : 'is_simulated：false')
+        Text(this.task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真')
           .fontSize(13)
           .margin({ top: 4 })
         Text(showText(this.task.provenance.uncertainty_note))
@@ -229,18 +224,18 @@ struct TaskDetailPage {
         Text(this.snapshot.snapshot_id)
           .fontSize(14)
           .margin({ top: 6 })
-        Text('captured_at：' + this.snapshot.captured_at)
-          .fontSize(12)
-          .margin({ top: 2 })
-        Text('valid_until：' + showText(this.snapshot.valid_until))
-          .fontSize(12)
-          .margin({ top: 2 })
-        Text(showText(this.snapshot.note))
+        Text('记录时间 ' + showWhen(this.snapshot.captured_at))
           .fontSize(12)
           .fontColor('#5B6573')
-          .margin({ top: 4 })
+          .margin({ top: 2 })
+        if (this.snapshot.valid_until !== null && this.snapshot.valid_until.length > 0) {
+          Text('有效至 ' + showWhen(this.snapshot.valid_until))
+            .fontSize(12)
+            .fontColor('#5B6573')
+            .margin({ top: 2 })
+        }
         ForEach(this.snapshot.events, (event: RiskEvent) => {
-          Text(event.event_id + ' · ' + event.kind + ' · ' + showText(event.zone_id))
+          Text(event.kind === 'restriction_zone' ? '禁飞区 ' + showText(event.zone_id) : showText(event.zone_id))
             .fontSize(12)
             .margin({ top: 4 })
         }, (event: RiskEvent) => event.event_id)
@@ -275,13 +270,12 @@ struct TaskDetailPage {
       }
       ForEach(this.routes, (route: RouteRecord) => {
         Column() {
-          Text(route.route_id + '  ' + route.algorithm + '  found=' + String(route.found))
+          Text(route.plan_version + (route.found ? ' · 有航线' : ' · 无解'))
             .fontSize(14)
-          Text('length_m：' + showNumber(route.length_m) + '  reason：' + showText(route.reason))
+            .fontColor('#0B0F14')
+          Text('长度 ' + (route.length_m === null ? '无' : String(Math.round(route.length_m)) + ' 米'))
             .fontSize(12)
-            .margin({ top: 2 })
-          Text('route_plan_status：' + route.route_plan_status + '  margin_status：' + route.margin_status)
-            .fontSize(12)
+            .fontColor('#5B6573')
             .margin({ top: 2 })
           Text(route.is_simulated ? '航线标记：仿真' : '航线标记：非仿真')
             .fontSize(12)
@@ -321,27 +315,19 @@ struct TaskDetailPage {
           .fontColor('#5B6573')
           .margin({ top: 6 })
       } else {
-        Text('status：' + this.marginView.status)
+        Text(this.marginView.status === 'available' ? '余量可用' : '暂无余量')
           .fontSize(15)
           .fontColor(this.marginView.status === 'available' ? '#34C759' : '#B54708')
           .margin({ top: 6 })
-        Text(this.marginView.detail)
-          .fontSize(13)
-          .margin({ top: 4 })
-        Text('min_margin_wh：' + showNumber(this.marginView.min_margin_wh))
-          .fontSize(13)
-          .margin({ top: 6 })
-        Text('negative_sample_count：' + showNumber(this.marginView.negative_sample_count))
-          .fontSize(13)
-          .margin({ top: 2 })
-        Text('is_feasible：' + showBool(this.marginView.is_feasible))
-          .fontSize(13)
-          .margin({ top: 2 })
-        if (this.marginView.status === 'unavailable') {
-          Text('不可用时这三个值保持 null，页面不会写成 0。')
-            .fontSize(12)
-            .fontColor('#7A4E00')
+        if (this.marginView.min_margin_wh !== null) {
+          Text('最小余量 ' + String(this.marginView.min_margin_wh) + ' 瓦时')
+            .fontSize(13)
             .margin({ top: 6 })
+        }
+        if (this.marginView.is_feasible !== null) {
+          Text(this.marginView.is_feasible ? '可以降落' : '不能降落')
+            .fontSize(13)
+            .margin({ top: 2 })
         }
       }
     }
@@ -354,4 +340,25 @@ struct TaskDetailPage {
     .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
     .alignItems(HorizontalAlign.Start)
   }
+}
+
+function vehicleLabel(value: string): string {
+  if (value.length === 0 || value === 'placeholder') {
+    return '';
+  }
+  return '，机型 ' + value;
+}
+
+function showWhen(value: string): string {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) {
+    return value.replace('T', ' ').replace('Z', '');
+  }
+  const date = new Date(parsed);
+  return String(date.getFullYear()) + '-' + twoDigits(date.getMonth() + 1) + '-' +
+    twoDigits(date.getDate()) + ' ' + twoDigits(date.getHours()) + ':' + twoDigits(date.getMinutes());
+}
+
+function twoDigits(value: number): string {
+  return value < 10 ? '0' + String(value) : String(value);
 }

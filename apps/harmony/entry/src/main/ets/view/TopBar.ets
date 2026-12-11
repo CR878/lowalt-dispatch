@@ -1,5 +1,4 @@
 import { router } from '@kit.ArkUI';
-import { SettingsStore } from '../client/SettingsStore';
 import {
   brandInk,
   brandPrimary,
@@ -24,7 +23,6 @@ export struct TopBar {
   @Prop showMapTools: boolean = false;
   @Prop mapStyle: string = 'street';
   @Prop satelliteEnabled: boolean = true;
-  @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
 
   build() {
     Column() {
@@ -49,19 +47,6 @@ export struct TopBar {
           .layoutWeight(1)
         if (this.showMapTools) {
           this.mapTools()
-        } else if (this.showBackgroundToggle) {
-          Text(this.bg3dEnabled ? '3D背景：开' : '3D背景：关')
-            .fontSize(typeCaption)
-            .fontColor(brandInk)
-            .backgroundColor(this.bg3dEnabled ? brandPrimary : surfaceCard)
-            .border({ width: 1, color: hairline })
-            .borderRadius(radiusButton)
-            .padding({ left: 10, right: 10 })
-            .height(touchMin)
-            .textAlign(TextAlign.Center)
-            .onClick(() => {
-              SettingsStore.setBg3dEnabled(!this.bg3dEnabled);
-            })
         }
       }
       .width('100%')

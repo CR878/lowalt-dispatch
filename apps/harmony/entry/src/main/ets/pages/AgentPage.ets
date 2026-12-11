@@ -33,7 +33,6 @@ import type {
 import { toolLabel } from '../model/assistant_types';
 import { showNumber, showText } from '../model/show';
 import { AssistantBlockView } from '../view/AssistantBlocks';
-import { Drone3DBackground } from '../view/Drone3DBackground';
 import { TopBar } from '../view/TopBar';
 
 interface ChatMessage {
@@ -1039,7 +1038,6 @@ struct AgentPage {
 
   build() {
     Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
       Column() {
         TopBar({ title: 'AERIS 调度助手', showBack: true })
         if (this.connection === 'online') {

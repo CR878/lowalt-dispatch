@@ -3,7 +3,7 @@ import { AlertStore } from '../client/AlertStore';
 import { Repository } from '../client/Repository';
 import { showPosition } from '../model/show';
 import { Task } from '../model/types';
-import { Drone3DBackground } from '../view/Drone3DBackground';
+import { BottomNav } from '../view/BottomNav';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -33,9 +33,7 @@ struct TaskListPage {
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
         TopBar({ title: '任务列表', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 10 }) {
@@ -73,8 +71,11 @@ struct TaskListPage {
                     .margin({ top: 2 })
                   Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
                     .fontSize(12)
-                    .fontColor('#7A4E00')
-                    .margin({ top: 4 })
+                    .fontColor('#0B0F14')
+                    .backgroundColor(task.provenance.is_simulated ? '#E6FF3B' : '#F3F6FA')
+                    .borderRadius(999)
+                    .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                    .margin({ top: 8 })
                 }
                 .width('100%')
                 .padding(14)
@@ -109,14 +110,17 @@ struct TaskListPage {
           .backgroundColor('#E6FF3B')
           .fontColor('#0B0F14')
           .borderRadius(999)
+          .stateStyles({
+            pressed: { .backgroundColor('#D3F11F') },
+            normal: { .backgroundColor('#E6FF3B') }
+          })
           .onClick(() => {
             router.pushUrl({ url: 'pages/TaskCreatePage' });
           })
+        BottomNav({ current: 'tasks' })
       }
       .width('100%')
       .height('100%')
-    }
-    .width('100%')
-    .height('100%')
+      .backgroundColor('#F3F6FA')
   }
 }

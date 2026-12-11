@@ -123,13 +123,15 @@ struct EnuSketchPage {
       .layoutWeight(1)
       .backgroundColor('#E7EEEA')
 
-      Text(this.detailText)
-        .width('100%')
-        .maxLines(4)
-        .fontSize(typeCaption)
-        .fontColor(inkSecondary)
-        .backgroundColor(surfaceCard)
-        .padding(10)
+      if (this.detailText.length > 0) {
+        Text(this.detailText)
+          .width('100%')
+          .maxLines(4)
+          .fontSize(typeCaption)
+          .fontColor(inkSecondary)
+          .backgroundColor(surfaceCard)
+          .padding(10)
+      }
 
       Row({ space: 8 }) {
         Button('缩小').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(-1); })

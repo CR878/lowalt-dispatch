@@ -1,6 +1,5 @@
 import { AlertStore } from '../client/AlertStore';
 import { LocalAlert } from '../model/types';
-import { Drone3DBackground } from '../view/Drone3DBackground';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -23,9 +22,7 @@ struct AlertsPage {
   }
 
   build() {
-    Stack() {
-      Drone3DBackground({ scrimColor: '#E6F3F6FA' })
-      Column() {
+    Column() {
         TopBar({ title: '告警', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 10 }) {
@@ -78,9 +75,7 @@ struct AlertsPage {
       }
       .width('100%')
       .height('100%')
-    }
-    .width('100%')
-    .height('100%')
+      .backgroundColor('#F3F6FA')
   }
 }
 
