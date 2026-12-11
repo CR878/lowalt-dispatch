@@ -1,12 +1,19 @@
 import { AlertStore } from '../client/AlertStore';
 import { LocalAlert } from '../model/types';
+import { isWireframeStandIn } from '../view/DroneArt';
 import { TopBar } from '../view/TopBar';
+
+interface LoadedPicture {
+  width: number;
+  height: number;
+}
 
 @Entry
 @Component
 struct AlertsPage {
   @State alerts: LocalAlert[] = [];
   @State refreshing: boolean = false;
+  @State standIn: boolean = true;
 
   aboutToAppear(): void {
     this.reload();
@@ -27,21 +34,29 @@ struct AlertsPage {
         if (this.alerts.length === 0) {
           Column() {
             Stack() {
-              Circle()
-                .width(72)
-                .height(72)
-                .fill('#FFFFFF')
-                .stroke('#E7EBF1')
-                .strokeWidth(1)
-              Text('!')
-                .fontSize(28)
-                .fontWeight(FontWeight.Medium)
-                .fontColor('#0B0F14')
-              // rawfile/visual/empty_alerts.png 目前是 8×8 透明占位，线框在图片下面。换成正式图后叠在上面。
+              if (this.standIn) {
+                Circle()
+                  .width(72)
+                  .height(72)
+                  .fill('#FFFFFF')
+                  .stroke('#E7EBF1')
+                  .strokeWidth(1)
+                Text('!')
+                  .fontSize(28)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor('#0B0F14')
+              }
+              // rawfile/visual/empty_alerts.png：8×8 占位时显示线框，更大的正式图不再画线框。
               Image($rawfile('visual/empty_alerts.png'))
                 .width(160)
                 .height(120)
                 .objectFit(ImageFit.Contain)
+                .onComplete((event: LoadedPicture) => {
+                  this.standIn = isWireframeStandIn(event.width, event.height);
+                })
+                .onError(() => {
+                  this.standIn = true;
+                })
             }
             .width(160)
             .height(120)

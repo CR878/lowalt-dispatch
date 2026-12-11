@@ -7,11 +7,23 @@
  *   圆形，边长由 box 决定（首页和任务列表用 44vp）。建议 132×132。
  *
  * 仓库里这两张目前是 8×8 全透明占位，只为了让 $rawfile 在编译期找得到文件。
- * 线框画在图片下面。透明图不会盖住线框；换成正式图后，不透明的部分会叠在线框上。
+ * 解码尺寸仍是 8×8 时画线框。换成更大的正式图后不再画线框，避免透明底透出线框。
  */
+
+interface LoadedPicture {
+  width: number;
+  height: number;
+}
+
+/** 占位图是 8×8。任一方向更大就当成正式图。 */
+export function isWireframeStandIn(width: number, height: number): boolean {
+  return width <= 8 && height <= 8;
+}
+
 @Component
 export struct DroneHero {
   @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
+  @State standIn: boolean = true;
 
   build() {
     Stack() {
@@ -22,12 +34,20 @@ export struct DroneHero {
           direction: GradientDirection.Bottom,
           colors: [['#CFE4FF', 0.0], ['#F4F9FF', 1.0]]
         })
-      if (this.bg3dEnabled) {
+      if (this.bg3dEnabled && this.standIn) {
         this.quad(148, 100, 36)
+      }
+      if (this.bg3dEnabled) {
         Image($rawfile('visual/drone_hero.png'))
           .width('100%')
           .height('100%')
           .objectFit(ImageFit.Contain)
+          .onComplete((event: LoadedPicture) => {
+            this.standIn = isWireframeStandIn(event.width, event.height);
+          })
+          .onError(() => {
+            this.standIn = true;
+          })
       }
     }
     .width('100%')
@@ -105,6 +125,7 @@ export struct DroneHero {
 @Component
 export struct DroneThumb {
   @Prop box: number = 44;
+  @State standIn: boolean = true;
 
   build() {
     Stack() {
@@ -112,12 +133,20 @@ export struct DroneThumb {
         .width(this.box)
         .height(this.box)
         .fill('#F3F6FA')
-      this.mini()
+      if (this.standIn) {
+        this.mini()
+      }
       Image($rawfile('visual/drone_thumb.png'))
         .width(this.box)
         .height(this.box)
         .borderRadius(this.box / 2)
-        .objectFit(ImageFit.Contain)
+        .objectFit(ImageFit.Cover)
+        .onComplete((event: LoadedPicture) => {
+          this.standIn = isWireframeStandIn(event.width, event.height);
+        })
+        .onError(() => {
+          this.standIn = true;
+        })
     }
     .width(this.box)
     .height(this.box)
