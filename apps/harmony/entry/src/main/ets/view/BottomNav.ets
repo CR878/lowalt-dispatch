@@ -1,4 +1,5 @@
 import { router } from '@kit.ArkUI';
+import { LineIcon } from './LineIcon';
 
 @Component
 export struct BottomNav {
@@ -12,22 +13,27 @@ export struct BottomNav {
       this.item('settings', '设置', 'pages/SettingsPage')
     }
     .width('100%')
-    .padding({ left: 8, right: 8, top: 8, bottom: 10 })
+    .height(64)
+    .padding({ left: 6, right: 6 })
     .backgroundColor('#FFFFFF')
-    .border({ width: { top: 1 }, color: '#E7EBF1' })
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+    .margin({ left: 16, right: 16, bottom: 12, top: 8 })
   }
 
   @Builder
   item(key: string, label: string, url: string) {
     Column() {
-      Text(this.mark(key))
-        .fontSize(14)
-        .fontColor('#0B0F14')
-        .width(36)
-        .height(36)
-        .textAlign(TextAlign.Center)
-        .borderRadius(12)
-        .backgroundColor(this.current === key ? '#E6FF3B' : '#00000000')
+      Column() {
+        LineIcon({ kind: key, color: '#0B0F14', size: 20 })
+      }
+      .width(36)
+      .height(36)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .borderRadius(12)
+      .backgroundColor(this.current === key ? '#E6FF3B' : '#00000000')
       Text(label)
         .fontSize(11)
         .fontColor(this.current === key ? '#0B0F14' : '#5B6573')
@@ -38,14 +44,7 @@ export struct BottomNav {
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .onClick(() => {
-      if (this.current === key) {
-        return;
-      }
-      const before = router.getLength();
-      router.back({ url: url });
-      if (router.getLength() === before) {
-        router.pushUrl({ url: url });
-      }
+      this.open(key, url);
     })
     .stateStyles({
       pressed: {
@@ -57,16 +56,14 @@ export struct BottomNav {
     })
   }
 
-  private mark(key: string): string {
-    if (key === 'home') {
-      return '首';
+  private open(key: string, url: string): void {
+    if (this.current === key) {
+      return;
     }
-    if (key === 'tasks') {
-      return '单';
+    const before = router.getLength();
+    router.back({ url: url });
+    if (router.getLength() === before) {
+      router.pushUrl({ url: url });
     }
-    if (key === 'map') {
-      return '图';
-    }
-    return '设';
   }
 }

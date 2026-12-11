@@ -5,6 +5,54 @@ import { Health, Task } from '../model/types';
 import { showPosition } from '../model/show';
 import { BottomNav } from '../view/BottomNav';
 import { Drone3DBackground } from '../view/Drone3DBackground';
+import { LineIcon } from '../view/LineIcon';
+
+class TaskDetailParams {
+  taskId: string = '';
+
+  constructor(taskId: string) {
+    this.taskId = taskId;
+  }
+}
+
+@Component
+struct HomeEntryTile {
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+  @Prop url: string = '';
+  @Prop topGap: number = 0;
+
+  build() {
+    Column() {
+      Text(this.title)
+        .width('100%')
+        .fontSize(16)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#0B0F14')
+      Text(this.subtitle)
+        .width('100%')
+        .fontSize(12)
+        .fontColor('#5B6573')
+        .margin({ top: 4 })
+    }
+    .width('100%')
+    .height(88)
+    .padding(14)
+    .margin({ top: this.topGap })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Start)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .onClick(() => {
+      router.pushUrl({ url: this.url });
+    })
+    .stateStyles({
+      pressed: { .opacity(0.72) },
+      normal: { .opacity(1) }
+    })
+  }
+}
 
 @Entry
 @Component
@@ -65,12 +113,13 @@ struct Index {
     });
   }
 
-  private open(url: string, params?: Object): void {
-    if (params === undefined) {
-      router.pushUrl({ url: url });
-    } else {
-      router.pushUrl({ url: url, params: params });
-    }
+  private open(url: string): void {
+    router.pushUrl({ url: url });
+  }
+
+  private openTask(taskId: string): void {
+    const params = new TaskDetailParams(taskId);
+    router.pushUrl({ url: 'pages/TaskDetailPage', params: params });
   }
 
   @Builder
@@ -94,14 +143,15 @@ struct Index {
   @Builder
   taskRow(task: Task) {
     Row() {
-      Text('单')
-        .width(36)
-        .height(36)
-        .textAlign(TextAlign.Center)
-        .fontSize(14)
-        .fontColor('#0B0F14')
-        .backgroundColor('#F3F6FA')
-        .borderRadius(16)
+      Column() {
+        LineIcon({ kind: 'task', color: '#0B0F14', size: 18 })
+      }
+      .width(36)
+      .height(36)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .backgroundColor('#F3F6FA')
+      .borderRadius(16)
       Column() {
         Text(task.task_id)
           .width('100%')
@@ -131,38 +181,7 @@ struct Index {
     .borderRadius(24)
     .alignItems(VerticalAlign.Center)
     .onClick(() => {
-      this.open('pages/TaskDetailPage', { taskId: task.task_id });
-    })
-    .stateStyles({
-      pressed: { .opacity(0.72) },
-      normal: { .opacity(1) }
-    })
-  }
-
-  @Builder
-  entryTile(title: string, subtitle: string, url: string) {
-    Column() {
-      Text(title)
-        .width('100%')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0B0F14')
-      Text(subtitle)
-        .width('100%')
-        .fontSize(12)
-        .fontColor('#5B6573')
-        .margin({ top: 4 })
-    }
-    .width('100%')
-    .height(88)
-    .padding(14)
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Start)
-    .backgroundColor('#FFFFFF')
-    .border({ width: 1, color: '#E7EBF1' })
-    .borderRadius(24)
-    .onClick(() => {
-      this.open(url);
+      this.openTask(task.task_id);
     })
     .stateStyles({
       pressed: { .opacity(0.72) },
@@ -188,15 +207,16 @@ struct Index {
               .border({ width: 1, color: '#E7EBF1' })
               .borderRadius(999)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-            Text('设')
-              .width(36)
-              .height(36)
-              .margin({ left: 8 })
-              .textAlign(TextAlign.Center)
-              .fontSize(14)
-              .fontColor('#0B0F14')
-              .backgroundColor('#E7EBF1')
-              .borderRadius(18)
+            Column() {
+              LineIcon({ kind: 'gear', color: '#0B0F14', size: 18 })
+            }
+            .width(36)
+            .height(36)
+            .margin({ left: 8 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+            .backgroundColor('#E7EBF1')
+            .borderRadius(18)
               .onClick(() => {
                 this.open('pages/SettingsPage');
               })
@@ -287,14 +307,18 @@ struct Index {
             .fontColor('#0B0F14')
             .margin({ top: 8, bottom: 12 })
           Row({ space: 12 }) {
-            this.entryTile('地图', '街道与卫星', 'pages/MapPage')
+            HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage' })
               .layoutWeight(1)
-            this.entryTile('深圳湾三维', '湾区场景', 'pages/ShenzhenPage')
+            HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage' })
               .layoutWeight(1)
           }
           .width('100%')
-          this.entryTile('告警', String(this.alertCount) + ' 条', 'pages/AlertsPage')
-            .margin({ top: 12 })
+          HomeEntryTile({
+            title: '告警',
+            subtitle: String(this.alertCount) + ' 条',
+            url: 'pages/AlertsPage',
+            topGap: 12
+          })
 
           Button('新建任务')
             .width('100%')
