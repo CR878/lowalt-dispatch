@@ -934,6 +934,7 @@ struct MapPage {
               }, (row: WaypointTime) => String(row.waypoint))
             }
             .width('100%')
+            .padding({ bottom: 96 })
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')

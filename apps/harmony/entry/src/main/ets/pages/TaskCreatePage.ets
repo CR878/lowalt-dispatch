@@ -101,6 +101,7 @@ struct CheckRow {
 struct TaskCreatePage {
   @State step: number = 0;
   @State errorText: string = '';
+  private scroller: Scroller = new Scroller();
   @State busy: boolean = false;
   @State taskId: string = '';
   @State originX: string = '150';
@@ -153,14 +154,79 @@ struct TaskCreatePage {
   }
 
   private fail(err: Object, recordAlert: boolean): void {
+    let message = '无法提交';
     if (recordAlert) {
-      this.errorText = AlertStore.recordFromError('新建任务', err);
+      message = AlertStore.recordFromError('新建任务', err);
     } else if (err instanceof ParseError || err instanceof Error) {
-      this.errorText = err.message;
-    } else {
-      this.errorText = '无法提交';
+      message = err.message;
     }
+    this.errorText = this.userError(message);
     this.busy = false;
+  }
+
+  private userError(message: string): string {
+    if (message.indexOf('task.task_id') >= 0 && message.indexOf('不能为空') >= 0) {
+      return '请填写任务编号';
+    }
+    return message;
+  }
+
+  private goStep(next: number): void {
+    this.step = next;
+    setTimeout(() => {
+      this.scroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    }, 50);
+  }
+
+  private metersText(value: number | null): string {
+    if (value === null || !Number.isFinite(value)) {
+      return '';
+    }
+    const tenths = Math.round(value * 10) / 10;
+    const whole = Math.round(tenths);
+    if (Math.abs(tenths - whole) < 0.05) {
+      return String(whole);
+    }
+    return tenths.toFixed(1);
+  }
+
+  private plainAlgorithm(value: string): string {
+    if (value === 'example_polyline') {
+      return '示例折线';
+    }
+    if (value === 'example_blocked') {
+      return '示例无解';
+    }
+    return value;
+  }
+
+  private hideRaw(value: string): boolean {
+    if (value.length === 0 || value === 'null' || value === 'unavailable' || value === 'not_implemented') {
+      return true;
+    }
+    if (value.indexOf('energy_budget_wh') >= 0 || value.indexOf('RoutePlan') >= 0) {
+      return true;
+    }
+    if (value.indexOf('MockDataSource') >= 0 || value.indexOf('planner.astar') >= 0) {
+      return true;
+    }
+    if (value.indexOf('found=false') >= 0 || value.indexOf('status=unavailable') >= 0) {
+      return true;
+    }
+    if (value.indexOf('initial_energy_wh') >= 0) {
+      return true;
+    }
+    return false;
+  }
+
+  private plainLimits(items: string[]): string[] {
+    const kept: string[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (!this.hideRaw(items[i])) {
+        kept.push(items[i]);
+      }
+    }
+    return kept;
   }
 
   private readNumber(text: string, label: string): number {
@@ -225,8 +291,8 @@ struct TaskCreatePage {
     }
     Repository.get().createTask(task).then(() => {
       this.taskId = task.task_id;
-      this.step = 1;
       this.busy = false;
+      this.goStep(1);
       this.loadScene();
     }).catch((err: Object) => {
       this.fail(err, true);
@@ -274,8 +340,8 @@ struct TaskCreatePage {
       occupied_site_ids: this.siteIds
     }).then((result) => {
       this.snapshotId = result.snapshot.snapshot_id;
-      this.step = 2;
       this.busy = false;
+      this.goStep(2);
     }).catch((err: Object) => {
       this.fail(err, true);
     });
@@ -292,7 +358,7 @@ struct TaskCreatePage {
       this.plan = plan;
       this.busy = false;
       if (!plan.route.found) {
-        const reason = plan.route.reason === null ? 'found=false' : plan.route.reason;
+        const reason = plan.route.reason === null ? '找不到航线' : plan.route.reason;
         AlertStore.add('plan_not_found', '规划未找到航线', reason, this.taskId);
       }
     }).catch((err: Object) => {
@@ -318,7 +384,7 @@ struct TaskCreatePage {
       PageBackdrop()
       Column() {
         TopBar({ title: '', showBack: true })
-        Scroll() {
+        Scroll(this.scroller) {
           Column() {
             Text(this.step === 0 ? '任务单' : (this.step === 1 ? '场景' : '规划'))
               .width('100%')
@@ -377,6 +443,7 @@ struct TaskCreatePage {
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
+        .align(Alignment.Top)
       }
       .width('100%')
       .height('100%')
@@ -528,7 +595,7 @@ struct TaskCreatePage {
           }
         })
       }, (site: LandingSite) => site.site_id)
-      Text('勾选 R04 且终点落在该多边形内时，示例规划会返回 found=false。真实接口还会绕开障碍。')
+      Text('勾选 R04 且终点落在该多边形内时，示例规划会返回找不到航线。真实接口还会绕开障碍。')
         .fontSize(12)
         .fontColor('#5B6573')
         .margin({ top: 4 })
@@ -586,38 +653,56 @@ struct TaskCreatePage {
         .fontSize(18)
         .fontColor(this.plan.route.found ? '#0B0F14' : '#B54708')
         .margin({ top: 12 })
-      Text('长度 ' + showNumber(this.plan.route.length_m) + ' 米')
-        .fontSize(14)
-        .margin({ top: 4 })
-      Text('说明：' + showText(this.plan.route.reason))
-        .fontSize(14)
-        .margin({ top: 4 })
-      Text('规划方式：' + this.plan.route.algorithm)
-        .fontSize(13)
-        .margin({ top: 4 })
-      Text('能量：' + this.plan.route.route_plan_status)
-        .fontSize(13)
-        .margin({ top: 4 })
-      Text(this.plan.route.route_plan_detail)
-        .fontSize(12)
-        .fontColor('#5B6573')
-      Text('备降余量：' + this.plan.route.margin_status)
-        .fontSize(13)
-        .margin({ top: 4 })
-      Text(this.plan.route.margin_detail)
-        .fontSize(12)
-        .fontColor('#5B6573')
-      Text('限制说明')
-        .fontSize(14)
-        .margin({ top: 8 })
-      ForEach(this.plan.route.limitations, (item: string) => {
-        Text(item)
-          .fontSize(12)
+      if (this.plan.route.length_m !== null) {
+        Text('长度 ' + this.metersText(this.plan.route.length_m) + ' 米')
+          .fontSize(14)
           .margin({ top: 4 })
-      }, (item: string) => item)
-      Text('助手：' + this.plan.agent.status)
-        .fontSize(12)
-        .margin({ top: 8 })
+      }
+      if (this.plan.route.reason !== null && this.plan.route.reason.length > 0) {
+        Text('说明：' + this.plan.route.reason)
+          .fontSize(14)
+          .margin({ top: 4 })
+      }
+      if (this.plan.route.algorithm.length > 0) {
+        Text('规划方式：' + this.plainAlgorithm(this.plan.route.algorithm))
+          .fontSize(13)
+          .margin({ top: 4 })
+      }
+      if (!this.hideRaw(this.plan.route.route_plan_status)) {
+        Text('能量：' + this.plan.route.route_plan_status)
+          .fontSize(13)
+          .margin({ top: 4 })
+      }
+      if (!this.hideRaw(this.plan.route.route_plan_detail)) {
+        Text(this.plan.route.route_plan_detail)
+          .fontSize(12)
+          .fontColor('#5B6573')
+      }
+      if (!this.hideRaw(this.plan.route.margin_status)) {
+        Text('备降余量：' + this.plan.route.margin_status)
+          .fontSize(13)
+          .margin({ top: 4 })
+      }
+      if (!this.hideRaw(this.plan.route.margin_detail)) {
+        Text(this.plan.route.margin_detail)
+          .fontSize(12)
+          .fontColor('#5B6573')
+      }
+      if (this.plainLimits(this.plan.route.limitations).length > 0) {
+        Text('限制说明')
+          .fontSize(14)
+          .margin({ top: 8 })
+        ForEach(this.plainLimits(this.plan.route.limitations), (item: string) => {
+          Text(item)
+            .fontSize(12)
+            .margin({ top: 4 })
+        }, (item: string) => item)
+      }
+      if (!this.hideRaw(this.plan.agent.status)) {
+        Text('助手：' + this.plan.agent.status)
+          .fontSize(12)
+          .margin({ top: 8 })
+      }
       Button('查看任务')
         .width('100%')
         .margin({ top: 12 })
