@@ -997,22 +997,10 @@ struct MapPage {
   build() {
     Column() {
       Stack() {
-      EnuSketchCanvas({
-        showBasemap: true,
-        interactive: this.shownTier === 'p2',
-        basemapStyle: this.basemapStyle,
-        overlayEpoch: this.overlayEpoch,
-        drillEpoch: this.drillEpoch,
-        zoomEpoch: this.zoomEpoch,
-        zoomOp: this.zoomOp,
-        focusEpoch: this.focusEpoch
-      })
-        .width('100%')
-        .height('100%')
-
-      if (this.probe === 'p0' || this.shownTier === 'p0') {
-        GeoMapView({
-          shown: this.shownTier === 'p0',
+      Stack() {
+        EnuSketchCanvas({
+          showBasemap: true,
+          interactive: this.shownTier === 'p2',
           basemapStyle: this.basemapStyle,
           overlayEpoch: this.overlayEpoch,
           drillEpoch: this.drillEpoch,
@@ -1020,26 +1008,44 @@ struct MapPage {
           zoomOp: this.zoomOp,
           focusEpoch: this.focusEpoch
         })
-          .width('100%')
-          .height('100%')
-          .opacity(this.shownTier === 'p0' ? 1 : 0)
-          .hitTestBehavior(this.shownTier === 'p0' ? HitTestMode.Default : HitTestMode.None)
+      }
+      .width('100%')
+      .height('100%')
+
+      if (this.probe === 'p0' || this.shownTier === 'p0') {
+        Stack() {
+          GeoMapView({
+            shown: this.shownTier === 'p0',
+            basemapStyle: this.basemapStyle,
+            overlayEpoch: this.overlayEpoch,
+            drillEpoch: this.drillEpoch,
+            zoomEpoch: this.zoomEpoch,
+            zoomOp: this.zoomOp,
+            focusEpoch: this.focusEpoch
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .opacity(this.shownTier === 'p0' ? 1 : 0)
+        .hitTestBehavior(this.shownTier === 'p0' ? HitTestMode.Default : HitTestMode.None)
       }
 
       if (this.probe === 'p1' || this.shownTier === 'p1') {
-        WebGeoMap({
-          shown: this.shownTier === 'p1',
-          basemapStyle: this.basemapStyle,
-          overlayEpoch: this.overlayEpoch,
-          drillEpoch: this.drillEpoch,
-          zoomEpoch: this.zoomEpoch,
-          zoomOp: this.zoomOp,
-          focusEpoch: this.focusEpoch
-        })
-          .width('100%')
-          .height('100%')
-          .opacity(this.shownTier === 'p1' ? 1 : 0)
-          .hitTestBehavior(this.shownTier === 'p1' ? HitTestMode.Default : HitTestMode.None)
+        Stack() {
+          WebGeoMap({
+            shown: this.shownTier === 'p1',
+            basemapStyle: this.basemapStyle,
+            overlayEpoch: this.overlayEpoch,
+            drillEpoch: this.drillEpoch,
+            zoomEpoch: this.zoomEpoch,
+            zoomOp: this.zoomOp,
+            focusEpoch: this.focusEpoch
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .opacity(this.shownTier === 'p1' ? 1 : 0)
+        .hitTestBehavior(this.shownTier === 'p1' ? HitTestMode.Default : HitTestMode.None)
       }
 
       Column() {

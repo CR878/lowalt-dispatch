@@ -3,20 +3,20 @@ export struct LineIcon {
   /** home | tasks | map | settings | task | gear */
   @Prop kind: string = 'home';
   @Prop color: string = '#0B0F14';
-  @Prop size: number = 22;
+  @Prop iconSize: number = 22;
 
   build() {
     Shape() {
       Path()
         .commands(this.commands())
-        .width(this.size)
-        .height(this.size)
+        .width(this.iconSize)
+        .height(this.iconSize)
         .fill('#00000000')
         .stroke(this.color)
         .strokeWidth(1.6)
     }
-    .width(this.size)
-    .height(this.size)
+    .width(this.iconSize)
+    .height(this.iconSize)
     .viewPort({ x: 0, y: 0, width: 24, height: 24 })
   }
 

@@ -34,8 +34,11 @@ export struct AssistantBlockView {
           }, (item: MetricItem) => item.label)
         }
         if (this.block.type === 'chart' && this.block.chart !== null) {
-          AssistantChart({ chart: this.block.chart })
-            .margin({ top: 8 })
+          Column() {
+            AssistantChart({ chart: this.block.chart })
+          }
+          .width('100%')
+          .margin({ top: 8 })
         }
         if (this.block.type === 'table') {
           Row() {

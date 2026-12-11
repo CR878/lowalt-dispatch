@@ -7,8 +7,6 @@ struct ShenzhenPage {
   build() {
     Stack({ alignContent: Alignment.Top }) {
       ShenzhenSceneView()
-        .width('100%')
-        .height('100%')
 
       Column() {
         TopBar({

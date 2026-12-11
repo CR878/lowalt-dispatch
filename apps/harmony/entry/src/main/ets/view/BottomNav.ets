@@ -26,7 +26,7 @@ export struct BottomNav {
   item(key: string, label: string, url: string) {
     Column() {
       Column() {
-        LineIcon({ kind: key, color: '#0B0F14', size: 20 })
+        LineIcon({ kind: key, color: '#0B0F14', iconSize: 20 })
       }
       .width(36)
       .height(36)

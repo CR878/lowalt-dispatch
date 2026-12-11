@@ -144,7 +144,7 @@ struct Index {
   taskRow(task: Task) {
     Row() {
       Column() {
-        LineIcon({ kind: 'task', color: '#0B0F14', size: 18 })
+        LineIcon({ kind: 'task', color: '#0B0F14', iconSize: 18 })
       }
       .width(36)
       .height(36)
@@ -208,7 +208,7 @@ struct Index {
               .borderRadius(999)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
             Column() {
-              LineIcon({ kind: 'gear', color: '#0B0F14', size: 18 })
+              LineIcon({ kind: 'gear', color: '#0B0F14', iconSize: 18 })
             }
             .width(36)
             .height(36)
@@ -307,10 +307,16 @@ struct Index {
             .fontColor('#0B0F14')
             .margin({ top: 8, bottom: 12 })
           Row({ space: 12 }) {
-            HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage' })
-              .layoutWeight(1)
-            HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage' })
-              .layoutWeight(1)
+            Column() {
+              HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage' })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+            Column() {
+              HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage' })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
           HomeEntryTile({
