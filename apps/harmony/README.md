@@ -48,7 +48,7 @@ apps/harmony/
 | 告警 | 没有后端告警接口。规划 `found=false`、409 快照过期、请求失败或超时、`/health` 为 degraded，记在本机列表 |
 | 设置 | Mock / 真实接口、API 地址、测试连接（直接打 `/health`）。用 Preferences 记住 |
 
-首页右上角是全应用唯一的「仿真演示」。其它页顶栏不再挂 MOCK 或仿真横幅。首页运行状态卡里可以开关 3D 背景。设置页仍可在「本地示例」和「真实接口」之间切换。场景和航线在服务端仍标成仿真。
+首页右上角是全应用唯一的「仿真演示」。其它页顶栏不再挂 MOCK 或仿真横幅。CR30 背景开关只在设置页。设置页仍可在「本地示例」和「真实接口」之间切换。场景和航线在服务端仍标成仿真。
 
 ## 规划演练时间轴（未下发）
 
@@ -132,7 +132,7 @@ P0 需要在 AGC 开通地图服务，并在开通后重新申请调试 Profile�
 
 - 资产来源：上游 `Gindama713/lowalt-dispatch` 的 `references/rea-city-flight/web/public/models/cr30_lod1.glb`（约 844 KB，内置 318 个带 `explodeDir` / `explodeDist` / `stagger` 元数据的零件）。
 - 离线渲染：`view/Drone3DBackground.ets` 通过 `@kit.ArkWeb` 的 `onInterceptRequest` 将虚拟域 `https://local.aeris.app/drone3d/` 映射到 `rawfile/drone3d/`（含离线 Three.js 0.182 + GLTFLoader + DRACOLoader + Draco WASM），无需外网 CDN 即可运行。
-- 动效与交互隔离：背景持续 360° 平稳旋转并按 12 秒周期循环执行「合拢 → 错峰零件爆炸拆解 → 悬停展示 → 复原」；底层 `Web` 设置 `HitTestMode.None` 与 `focusable(false)`，配合暗色遮罩与前景半透明卡片，确保点击、滚动、下拉刷新与地图手势完全不受影响。顶部栏和「设置」页均可随时开关 3D 背景。
+- 动效与交互隔离：背景持续 360° 平稳旋转并按 12 秒周期循环执行「合拢 → 错峰零件爆炸拆解 → 悬停展示 → 复原」；底层 `Web` 设置 `HitTestMode.None` 与 `focusable(false)`，不拦截点击。CR30 开关只在设置页，不在各页顶栏。
 
 ## SDK 写法
 

@@ -134,15 +134,19 @@ struct EnuSketchPage {
       }
 
       Row({ space: 8 }) {
-        Button('缩小').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(-1); })
-        Button('放大').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(1); })
-        Button('全览').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).onClick(() => { this.bumpZoom(2); })
+        Button('缩小').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(-1); })
+        Button('放大').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(1); })
+        Button('全览').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(2); })
         if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
           Button('确认选点并返回')
             .height(touchMin)
             .fontColor('#0B0F14')
             .backgroundColor(brandPrimary)
             .borderRadius(999)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
             .onClick(() => {
               MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
               router.back();
@@ -166,6 +170,10 @@ struct EnuSketchPage {
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkPrimary)
       .backgroundColor(this.layerOn(key) ? '#0B0F14' : '#FFFFFF')
       .border({ width: 1, color: '#E7EBF1' })
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.toggleLayer(key);
       })

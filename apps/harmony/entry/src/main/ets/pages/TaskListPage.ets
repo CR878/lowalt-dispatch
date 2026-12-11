@@ -84,6 +84,10 @@ struct TaskListPage {
                 .borderRadius(24)
                 .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
                 .alignItems(HorizontalAlign.Start)
+                .stateStyles({
+                  pressed: { .opacity(0.72) },
+                  normal: { .opacity(1) }
+                })
                 .onClick(() => {
                   router.pushUrl({
                     url: 'pages/TaskDetailPage',

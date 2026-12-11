@@ -130,6 +130,10 @@ struct TaskDetailPage {
               .fontColor('#0B0F14')
               .borderRadius(999)
               .enabled(!this.busy)
+              .stateStyles({
+                pressed: { .backgroundColor('#D3F11F') },
+                normal: { .backgroundColor('#E6FF3B') }
+              })
               .onClick(() => {
                 this.replan();
               })
@@ -141,6 +145,10 @@ struct TaskDetailPage {
               .fontColor('#0B0F14')
               .border({ width: 1, color: '#E7EBF1' })
               .borderRadius(999)
+              .stateStyles({
+                pressed: { .opacity(0.72) },
+                normal: { .opacity(1) }
+              })
               .onClick(() => {
                 router.pushUrl({
                   url: 'pages/MapPage',
@@ -287,6 +295,10 @@ struct TaskDetailPage {
         .backgroundColor(this.selectedRouteId === route.route_id ? '#E6FF3B' : '#F3F6FA')
         .borderRadius(8)
         .alignItems(HorizontalAlign.Start)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
         .onClick(() => {
           this.selectedRouteId = route.route_id;
           this.loadMargin(route.route_id);

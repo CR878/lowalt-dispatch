@@ -333,6 +333,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .border({ width: 1, color: '#E7EBF1' })
       .borderRadius(999)
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.suggestTaskId();
       })
@@ -346,6 +350,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .border({ width: 1, color: '#E7EBF1' })
       .borderRadius(999)
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.pickPoint('origin');
       })
@@ -360,6 +368,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .border({ width: 1, color: '#E7EBF1' })
       .borderRadius(999)
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.pickPoint('destination');
       })
@@ -393,6 +405,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .borderRadius(999)
       .enabled(!this.busy)
+      .stateStyles({
+        pressed: { .backgroundColor('#D3F11F') },
+        normal: { .backgroundColor('#E6FF3B') }
+      })
       .onClick(() => {
         this.submitTask();
       })
@@ -450,6 +466,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .borderRadius(999)
       .enabled(!this.busy && this.scene !== null)
+      .stateStyles({
+        pressed: { .backgroundColor('#D3F11F') },
+        normal: { .backgroundColor('#E6FF3B') }
+      })
       .onClick(() => {
         this.submitScene();
       })
@@ -471,6 +491,10 @@ struct TaskCreatePage {
       .fontColor('#0B0F14')
       .borderRadius(999)
       .enabled(!this.busy)
+      .stateStyles({
+        pressed: { .backgroundColor('#D3F11F') },
+        normal: { .backgroundColor('#E6FF3B') }
+      })
       .onClick(() => {
         this.submitPlan();
       })
@@ -517,7 +541,11 @@ struct TaskCreatePage {
         .backgroundColor('#FFFFFF')
       .fontColor('#0B0F14')
       .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
+        .borderRadius(999)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
         .onClick(() => {
           router.pushUrl({ url: 'pages/TaskDetailPage', params: { taskId: this.taskId } });
         })
@@ -527,7 +555,11 @@ struct TaskCreatePage {
         .backgroundColor('#FFFFFF')
       .fontColor('#0B0F14')
       .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
+        .borderRadius(999)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
         .onClick(() => {
           router.pushUrl({
             url: 'pages/MapPage',

@@ -183,6 +183,10 @@ struct SettingsPage {
                 .border({ width: 1, color: '#E7EBF1' })
                 .borderRadius(999)
                 .enabled(!this.testing)
+                .stateStyles({
+                  pressed: { .opacity(0.72) },
+                  normal: { .opacity(1) }
+                })
                 .onClick(() => {
                   this.testConnection();
                 })
@@ -210,6 +214,10 @@ struct SettingsPage {
                 .border({ width: 1, color: '#E7EBF1' })
                 .borderRadius(999)
                 .enabled(!this.testingAssistant)
+                .stateStyles({
+                  pressed: { .opacity(0.72) },
+                  normal: { .opacity(1) }
+                })
                 .onClick(() => {
                   this.testAssistant();
                 })
@@ -219,6 +227,10 @@ struct SettingsPage {
                 .backgroundColor('#E6FF3B')
                 .fontColor('#0B0F14')
                 .borderRadius(999)
+                .stateStyles({
+                  pressed: { .backgroundColor('#D3F11F') },
+                  normal: { .backgroundColor('#E6FF3B') }
+                })
                 .onClick(() => {
                   this.save();
                 })

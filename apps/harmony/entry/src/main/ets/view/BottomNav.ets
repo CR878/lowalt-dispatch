@@ -38,8 +38,13 @@ export struct BottomNav {
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
     .onClick(() => {
-      if (this.current !== key) {
-        router.replaceUrl({ url: url });
+      if (this.current === key) {
+        return;
+      }
+      const before = router.getLength();
+      router.back({ url: url });
+      if (router.getLength() === before) {
+        router.pushUrl({ url: url });
       }
     })
     .stateStyles({

@@ -712,6 +712,10 @@ struct MapPage {
       .fontColor(this.drillRate === rate ? brandInk : inkSecondary)
       .backgroundColor(this.drillRate === rate ? brandPrimary : surfaceCardMuted)
       .borderRadius(radiusButton)
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.setDrillRate(rate);
       })
@@ -760,6 +764,10 @@ struct MapPage {
             .fontColor(brandInk)
             .backgroundColor(brandPrimary)
             .borderRadius(radiusButton)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
             .onClick(() => {
               this.toggleDrill();
             })
@@ -771,6 +779,10 @@ struct MapPage {
             .backgroundColor('#FFFFFF')
             .border({ width: 1, color: hairline })
             .borderRadius(radiusButton)
+            .stateStyles({
+              pressed: { .opacity(0.72) },
+              normal: { .opacity(1) }
+            })
             .onClick(() => {
               this.resetDrill();
             })
@@ -866,6 +878,10 @@ struct MapPage {
                   .backgroundColor('#00000000')
                   .border({ width: 1, color: inkSecondary })
                   .margin({ top: 4 })
+                  .stateStyles({
+                    pressed: { .opacity(0.72) },
+                    normal: { .opacity(1) }
+                  })
                   .onClick(() => {
                     this.clearEvidence();
                   })
@@ -884,6 +900,10 @@ struct MapPage {
                     .backgroundColor('#FFFFFF')
                     .border({ width: 1, color: hairline })
                     .borderRadius(radiusButton)
+                    .stateStyles({
+                      pressed: { .opacity(0.72) },
+                      normal: { .opacity(1) }
+                    })
                     .onClick(() => {
                       this.locateWaypoint(row.waypoint);
                     })
@@ -920,6 +940,10 @@ struct MapPage {
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkSecondary)
       .backgroundColor(this.layerOn(key) ? '#0B0F14' : '#FFFFFF')
       .border({ width: 1, color: this.layerOn(key) ? '#0B0F14' : hairline })
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         if (key === 'obstacles') {
           this.showObstacles = !this.showObstacles;
@@ -960,6 +984,10 @@ struct MapPage {
       .fontSize(typeCaption)
       .backgroundColor(surfaceCard)
       .fontColor(inkPrimary)
+      .stateStyles({
+        pressed: { .opacity(0.72) },
+        normal: { .opacity(1) }
+      })
       .onClick(() => {
         this.zoomOp = op;
         this.zoomEpoch = this.zoomEpoch + 1;
@@ -1071,6 +1099,10 @@ struct MapPage {
                     .backgroundColor(this.selectedSiteId === site.site_id ? brandPrimary : '#FFFFFF')
                     .fontColor(this.selectedSiteId === site.site_id ? brandInk : inkSecondary)
                     .borderRadius(radiusChip)
+                    .stateStyles({
+                      pressed: { .opacity(0.72) },
+                      normal: { .opacity(1) }
+                    })
                     .onClick(() => {
                       this.selectSite(site);
                     })
@@ -1083,6 +1115,10 @@ struct MapPage {
                   .backgroundColor(this.selectedRouteId === route.route_id ? brandPrimary : '#FFFFFF')
                   .fontColor(this.selectedRouteId === route.route_id ? brandInk : inkSecondary)
                   .borderRadius(radiusChip)
+                  .stateStyles({
+                    pressed: { .opacity(0.72) },
+                    normal: { .opacity(1) }
+                  })
                   .onClick(() => {
                     this.routeDoc = route;
                     this.selectedRouteId = route.route_id;
@@ -1115,6 +1151,10 @@ struct MapPage {
                 .fontSize(typeCaption)
                 .backgroundColor(surfaceCard)
                 .fontColor(inkPrimary)
+                .stateStyles({
+                  pressed: { .opacity(0.72) },
+                  normal: { .opacity(1) }
+                })
                 .onClick(() => {
                   this.previewDoc = null;
                   MapBridge.setPreview(null);
@@ -1180,6 +1220,10 @@ struct MapPage {
             .backgroundColor('#FFFFFF')
             .border({ width: 1, color: hairline })
             .borderRadius(radiusButton)
+            .stateStyles({
+              pressed: { .opacity(0.72) },
+              normal: { .opacity(1) }
+            })
             .onClick(() => {
               this.openEnu();
             })
@@ -1201,6 +1245,10 @@ struct MapPage {
             .fontColor(brandInk)
             .borderRadius(radiusButton)
             .enabled(this.hasPick)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
             .onClick(() => {
               MapBridge.setPick(this.pickTarget, this.pickedX, this.pickedY);
               router.back();

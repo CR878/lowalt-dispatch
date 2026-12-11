@@ -34,6 +34,10 @@ export struct TopBar {
             .height(touchMin)
             .constraintSize({ minWidth: touchMin })
             .textAlign(TextAlign.Center)
+            .stateStyles({
+              pressed: { .opacity(0.72) },
+              normal: { .opacity(1) }
+            })
             .onClick(() => {
               router.back();
             })
@@ -72,6 +76,10 @@ export struct TopBar {
           .padding({ left: 10, right: 10 })
           .height(32)
           .textAlign(TextAlign.Center)
+          .stateStyles({
+            pressed: { .opacity(0.72) },
+            normal: { .opacity(1) }
+          })
           .onClick(() => {
             this.emitChrome('street');
           })
@@ -85,6 +93,10 @@ export struct TopBar {
           .height(32)
           .margin({ left: 4 })
           .textAlign(TextAlign.Center)
+          .stateStyles({
+            pressed: { .opacity(0.72) },
+            normal: { .opacity(1) }
+          })
           .onClick(() => {
             this.emitChrome('satellite');
           })
@@ -99,6 +111,10 @@ export struct TopBar {
         .height(touchMin)
         .constraintSize({ minWidth: touchMin })
         .textAlign(TextAlign.Center)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
         .onClick(() => {
           this.emitChrome('enu');
         })
