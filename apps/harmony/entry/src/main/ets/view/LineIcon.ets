@@ -5,7 +5,7 @@
  */
 @Component
 export struct LineIcon {
-  /** home | tasks | map | settings | gear */
+  /** home | tasks | map | settings | gear | agent */
   @Prop kind: string = 'home';
   @Prop color: string = '#0B0F14';
   @Prop iconSize: number = 24;
@@ -41,6 +41,8 @@ export struct LineIcon {
       this.traceMap(ctx, size);
     } else if (this.kind === 'settings' || this.kind === 'gear') {
       this.traceGear(ctx, size);
+    } else if (this.kind === 'agent') {
+      this.traceAgent(ctx, size);
     } else {
       this.traceHome(ctx, size);
     }
@@ -87,6 +89,21 @@ export struct LineIcon {
     ctx.lineTo(size * 0.84, size * 0.22);
     ctx.lineTo(size * 0.84, size * 0.74);
     ctx.lineTo(size * 0.62, size * 0.86);
+  }
+
+  private traceAgent(ctx: CanvasRenderingContext2D, size: number): void {
+    ctx.moveTo(size * 0.20, size * 0.22);
+    ctx.lineTo(size * 0.80, size * 0.22);
+    ctx.lineTo(size * 0.80, size * 0.62);
+    ctx.lineTo(size * 0.46, size * 0.62);
+    ctx.lineTo(size * 0.30, size * 0.80);
+    ctx.lineTo(size * 0.36, size * 0.62);
+    ctx.lineTo(size * 0.20, size * 0.62);
+    ctx.closePath();
+    ctx.moveTo(size * 0.34, size * 0.38);
+    ctx.lineTo(size * 0.66, size * 0.38);
+    ctx.moveTo(size * 0.34, size * 0.50);
+    ctx.lineTo(size * 0.56, size * 0.50);
   }
 
   private traceGear(ctx: CanvasRenderingContext2D, size: number): void {

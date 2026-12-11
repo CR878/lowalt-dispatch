@@ -7,6 +7,8 @@ import { DrillSession } from '../client/DrillSession';
 import { MapBridge } from '../client/MapBridge';
 import { SettingsStore } from '../client/SettingsStore';
 import {
+  audienceSource,
+  formatLonLat,
   intakeIdFromTraces,
   parseIntakeCard,
   riskLabel,
@@ -476,12 +478,12 @@ struct AgentPage {
     const payload = Number(this.confirmPayload);
     if (origin === null || destination === null || !validLocalSchedule(this.confirmWhen) ||
       !Number.isFinite(payload) || payload < 0 || payload > 100) {
-      this.errorText = '确认前需要完整时间、两个 WGS84 地点和 0–100 kg 载荷；系统不会猜缺失字段。';
+      this.errorText = '确认前需要填写起飞时间、起点和终点，以及 0 到 100 公斤载荷。缺了不会替你猜。';
       return;
     }
     const scheduled = this.confirmWhen + ':00+08:00';
     const text = '确认创建任务工单：' + origin.name + ' → ' + destination.name + '，' +
-      this.confirmWhen.replace('T', ' ') + ' UTC+8，载荷 ' + String(payload) + ' 公斤，优先级 ' + this.confirmPriority + '。';
+      this.confirmWhen.replace('T', ' ') + ' 北京时间，载荷 ' + String(payload) + ' 公斤，优先级 ' + this.confirmPriority + '。';
     const signature = JSON.stringify([origin.name, origin.point, destination.name, destination.point, scheduled, payload,
       this.confirmPriority]);
     if (signature !== this.confirmationSignature) {
@@ -541,7 +543,7 @@ struct AgentPage {
     }
     SettingsStore.writeAssistantDraft(JSON.stringify(this.draft));
     this.savedSignature = JSON.stringify(this.draft);
-    this.errorText = '任务草稿已保存在本机。它不是正式 Task，也没有下发飞控。';
+    this.errorText = '任务草稿已保存在本机。它还不是正式任务，也没有派出飞机。';
   }
 
   private showPreview(route: PreviewRoute): void {
@@ -572,9 +574,9 @@ struct AgentPage {
 
   private injectDemoTerrain(): void {
     this.terrain = this.terrainModel.inject();
-    AlertStore.add('demo_terrain', '已注入演示地形变化', 'REV ' + String(this.terrain.revision) + ' · ' +
-      String(this.terrain.count) + ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m。非实测。', '调度助手');
-    this.errorText = '演示地形 REV ' + String(this.terrain.revision) + ' 已就绪，可让助手分析变化影响。';
+    AlertStore.add('demo_terrain', '已放入一次演示地形变化',
+      String(this.terrain.count) + ' 个网格，最大高差 ' + String(this.terrain.maxDelta) + ' 米。不是实测。', '调度助手');
+    this.errorText = '演示地形已准备好，可以让助手分析对航线的影响。';
   }
 
   private clearPreview(): void {
@@ -584,6 +586,25 @@ struct AgentPage {
     this.previewBasis = '';
     this.previewToken += 1;
     MapBridge.setPreview(null);
+  }
+
+  private pinCaption(pin: AssistantMapPin): string {
+    const chosen = this.effectivePin(pin);
+    if (chosen === null) {
+      return '还没有坐标，请搜索后再选择。';
+    }
+    const line = formatLonLat(chosen.point);
+    const source = audienceSource(chosen.source);
+    if (line.length === 0) {
+      return source.length > 0 ? source : '已选择这个地点。';
+    }
+    return source.length > 0 ? line + ' · ' + source : line;
+  }
+
+  private placeCaption(place: GeoPlace): string {
+    const line = formatLonLat(place.point);
+    const head = place.address.length > 0 ? place.name + '\n' + place.address : place.name;
+    return line.length > 0 ? head + '\n' + line : head;
   }
 
   private stopIntakeWatch(): void {
@@ -761,8 +782,8 @@ struct AgentPage {
         .lineHeight(20)
         .fontColor('#5B6573')
         .margin({ top: 6 })
-      if (trace.source.length > 0) {
-        Text('来源：' + trace.source)
+      if (audienceSource(trace.source).length > 0) {
+        Text('来源：' + audienceSource(trace.source))
           .width('100%')
           .fontSize(12)
           .fontColor('#5B6573')
@@ -785,23 +806,23 @@ struct AgentPage {
         .width('100%')
         .fontSize(12)
         .fontWeight(FontWeight.Medium)
-      Text(doc.path + ' · 第 ' + String(doc.start_line) + '–' + String(doc.end_line) + ' 行 · ' + doc.revision)
+      Text('第 ' + String(doc.start_line) + '–' + String(doc.end_line) + ' 行')
         .width('100%')
-        .fontSize(11)
-        .fontColor('#52655E')
+        .fontSize(12)
+        .fontColor('#5B6573')
         .margin({ top: 3 })
       Text(doc.text)
         .width('100%')
         .fontSize(11)
         .lineHeight(17)
-        .fontColor('#3D4A45')
+        .fontColor('#5B6573')
         .margin({ top: 5 })
     }
     .width('100%')
     .padding(10)
     .margin({ top: 6 })
-    .backgroundColor('#EEF3F8')
-    .borderRadius(8)
+    .backgroundColor('#F3F6FA')
+    .borderRadius(16)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -825,9 +846,11 @@ struct AgentPage {
             .margin({ top: 5 })
           ForEach(question.options, (option: ChoiceOption) => {
             Button(option.label)
-              .height(32)
+              .height(36)
               .margin({ top: 5 })
-              .backgroundColor('#355C7D')
+              .fontColor('#0B0F14')
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy)
               .onClick(() => {
                 this.send(option.value);
@@ -843,17 +866,17 @@ struct AgentPage {
             .width('100%')
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-          Text(this.effectivePin(pin) === null ? '尚无 WGS84 坐标，助手不会猜' :
-            JSON.stringify(this.effectivePin(pin)!.point) + ' · ' + this.effectivePin(pin)!.source)
+          Text(this.pinCaption(pin))
             .width('100%')
-            .fontSize(11)
-            .fontColor('#52655E')
+            .fontSize(13)
+            .fontColor('#5B6573')
             .margin({ top: 3 })
           Button('搜索真实地点坐标')
             .width('100%')
-            .height(34)
-            .margin({ top: 5 })
-            .backgroundColor('#355C7D')
+            .height(40)
+            .margin({ top: 8 })
+            .fontColor('#0B0F14')
+            .backgroundColor('#E6FF3B')
             .onClick(() => {
               this.searchPlace(pin.field, pin);
             })
@@ -861,8 +884,8 @@ struct AgentPage {
         .width('100%')
         .padding(8)
         .margin({ top: 6 })
-        .backgroundColor('#F7FAF8')
-        .borderRadius(7)
+        .backgroundColor('#F3F6FA')
+        .borderRadius(16)
         .alignItems(HorizontalAlign.Start)
       }, (pin: AssistantMapPin) => pin.field)
       if (this.candidateField.length > 0) {
@@ -874,29 +897,33 @@ struct AgentPage {
           })
         Button(this.searchingPlace ? '搜索中…' : '搜索')
           .width('100%')
-          .height(34)
-          .margin({ top: 5 })
+          .height(40)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#E6FF3B')
           .enabled(!this.searchingPlace)
           .onClick(() => {
             this.runPlaceSearch();
           })
         ForEach(this.placeCandidates, (place: GeoPlace, index: number) => {
-          Button(place.name + '\n' + place.address + '\n' + JSON.stringify(place.point))
+          Button(this.placeCaption(place))
             .width('100%')
             .constraintSize({ minHeight: 48 })
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#52655E')
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.choosePlace(place);
             })
-        }, (place: GeoPlace, index: number) => String(index) + place.name + JSON.stringify(place.point))
+        }, (place: GeoPlace, index: number) => String(index) + place.name)
       }
       if (data.weather_note.length > 0) {
         Text(data.weather_note)
           .width('100%')
           .fontSize(11)
-          .fontColor('#7A4E00')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       TextInput({ text: this.confirmWhen, placeholder: '起飞时间：YYYY-MM-DDTHH:mm（UTC+8）' })
@@ -914,13 +941,17 @@ struct AgentPage {
       Row({ space: 8 }) {
         Button('P2 常规')
           .layoutWeight(1)
-          .backgroundColor(this.confirmPriority === 'P2' ? '#0B6E4F' : '#82908A')
+          .fontColor('#0B0F14')
+          .backgroundColor(this.confirmPriority === 'P2' ? '#E6FF3B' : '#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .onClick(() => {
             this.confirmPriority = 'P2';
           })
         Button('P1 应急')
           .layoutWeight(1)
-          .backgroundColor(this.confirmPriority === 'P1' ? '#B54708' : '#82908A')
+          .fontColor('#0B0F14')
+          .backgroundColor(this.confirmPriority === 'P1' ? '#E6FF3B' : '#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .onClick(() => {
             this.confirmPriority = 'P1';
           })
@@ -929,24 +960,26 @@ struct AgentPage {
       .margin({ top: 6 })
       Button('确认并创建任务工单')
         .width('100%')
+        .height(44)
         .margin({ top: 8 })
-        .backgroundColor('#0B6E4F')
+        .fontColor('#0B0F14')
+        .backgroundColor('#E6FF3B')
         .enabled(!this.busy)
         .onClick(() => {
           this.submitConfirmation(data);
         })
-      Text('工单只做记录，不进入 M3，不产生飞控指令。地点搜索由你显式发起，结果仍需人工选择。')
+      Text('工单只做记录，不会派出飞机。地点搜索由你发起，结果仍需自己选择。')
         .width('100%')
-        .fontSize(11)
-        .fontColor('#7A4E00')
+        .fontSize(13)
+        .fontColor('#5B6573')
         .margin({ top: 6 })
     }
     .width('100%')
-    .padding(12)
+    .padding(16)
     .margin({ top: 8 })
-    .backgroundColor('#FFF8E8')
-    .border({ width: 1, color: '#E7C56B' })
-    .borderRadius(10)
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
     .alignItems(HorizontalAlign.Start)
   }
 
@@ -986,30 +1019,34 @@ struct AgentPage {
         Text('正在根据工具结果处理…')
           .width('100%')
           .fontSize(11)
-          .fontColor('#52655E')
+          .fontColor('#5B6573')
           .margin({ top: 6 })
       }
       if (message.result !== null) {
         if (flightPoint(message) !== null) {
           Button('定位演示轨迹位置')
-            .height(30)
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#355C7D')
+            .height(36)
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.showFocus(flightPoint(message)!, 'AER-01 · 演示轨迹位置');
             })
         }
         ForEach(placePoints(message), (place: PlaceFocus) => {
           Button('定位 · ' + place.name)
-            .height(30)
-            .fontSize(11)
-            .margin({ top: 5 })
-            .backgroundColor('#52655E')
+            .height(36)
+            .fontSize(13)
+            .fontColor('#0B0F14')
+            .margin({ top: 8 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.showFocus(place.point, place.name);
             })
-        }, (place: PlaceFocus) => place.name + JSON.stringify(place.point))
+        }, (place: PlaceFocus) => place.name)
         ForEach(message.result.documents, (doc: DocumentExcerpt) => {
           this.documentView(doc)
         }, (doc: DocumentExcerpt) => doc.path + String(doc.start_line))
@@ -1046,8 +1083,8 @@ struct AgentPage {
           .width('100%')
           .padding(10)
           .margin({ top: 8 })
-          .backgroundColor('#EEF3F8')
-          .borderRadius(8)
+          .backgroundColor('#F3F6FA')
+          .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
         }
         if (message.result.risk !== null) {
@@ -1056,20 +1093,23 @@ struct AgentPage {
               .width('100%')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
-            Text('REV ' + showNumber(message.result.risk!.terrain_revision) + ' · 平面交叠航段：' +
+            Text('平面交叠航段：' +
               String(message.result.risk!.affected_segments.length) + '\n剩余交叠航段：' +
               showNumber(message.result.risk!.remaining_segment_count) + '\n' + message.result.risk!.limitation +
-              '\n来源：' + message.result.risk!.source + (message.result.risk!.stale ? '\n当前地形数据已过期。' : ''))
+              (audienceSource(message.result.risk!.source).length > 0 ? '\n来源：' + audienceSource(message.result.risk!.source) : '') +
+              (message.result.risk!.stale ? '\n当前地形数据已过期。' : ''))
               .width('100%')
               .fontSize(11)
               .lineHeight(17)
               .margin({ top: 4 })
             if (message.result.risk!.focus_point !== null) {
               Button('定位地形变化区域')
-                .height(30)
-                .fontSize(11)
-                .margin({ top: 6 })
-                .backgroundColor('#B54708')
+                .height(36)
+                .fontSize(13)
+                .fontColor('#0B0F14')
+                .margin({ top: 8 })
+                .backgroundColor('#FFFFFF')
+                .border({ width: 1, color: '#E7EBF1' })
                 .onClick(() => {
                   this.showFocus(message.result!.risk!.focus_point!, '地形变化区域 · 演示');
                 })
@@ -1078,15 +1118,18 @@ struct AgentPage {
           .width('100%')
           .padding(10)
           .margin({ top: 8 })
-          .backgroundColor('#FFF4E8')
-          .borderRadius(8)
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
+          .borderRadius(16)
           .alignItems(HorizontalAlign.Start)
           if (message.result.risk!.status === 'no_change_data') {
-            Button('注入一次演示地形变化')
-              .height(32)
-              .fontSize(11)
-              .margin({ top: 6 })
-              .backgroundColor('#355C7D')
+            Button('放入一次演示地形变化')
+              .height(40)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .margin({ top: 8 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy)
               .onClick(() => {
                 this.injectDemoTerrain();
@@ -1096,18 +1139,14 @@ struct AgentPage {
         if (message.result.clarification !== null) {
           this.clarificationView(message.result.clarification)
         }
-        Text((message.result.provider === 'maas' ? '模型' : '本地') + ' · ' +
-          message.result.turn_id.slice(0, 8))
-          .width('100%')
-          .fontSize(11)
-          .fontColor('#52655E')
-          .margin({ top: 7 })
       }
       if (message.state === 'error') {
         Button('重试本轮问题')
-          .height(32)
-          .margin({ top: 7 })
-          .backgroundColor('#B54708')
+          .height(40)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .enabled(!this.busy)
           .onClick(() => {
             this.retry(message);
@@ -1358,49 +1397,56 @@ struct AgentPage {
         Row({ space: 8 }) {
           Button('P2 常规')
             .layoutWeight(1)
-            .backgroundColor(this.draft.priority === 'P2' ? '#0B6E4F' : '#82908A')
+            .fontColor('#0B0F14')
+            .backgroundColor(this.draft.priority === 'P2' ? '#E6FF3B' : '#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.updateDraft('priority', 'P2');
             })
           Button('P1 应急')
             .layoutWeight(1)
-            .backgroundColor(this.draft.priority === 'P1' ? '#B54708' : '#82908A')
+            .fontColor('#0B0F14')
+            .backgroundColor(this.draft.priority === 'P1' ? '#E6FF3B' : '#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
             .onClick(() => {
               this.updateDraft('priority', 'P1');
             })
         }
         .width('100%')
         .margin({ top: 6 })
-        Text('机型、能量与独立安全校验仍需补充；保存草稿不代表正式下发。修改草稿会使旧路线预览失效。')
+        Text('保存草稿还不是正式任务。修改草稿后，之前的路线预览不再沿用。')
           .width('100%')
-          .fontSize(11)
-          .fontColor('#7A4E00')
+          .fontSize(13)
+          .fontColor('#5B6573')
           .margin({ top: 7 })
         Button('预览几何路线')
           .width('100%')
-          .height(38)
+          .height(44)
           .margin({ top: 8 })
-          .backgroundColor('#355C7D')
+          .fontColor('#0B0F14')
+          .backgroundColor('#FFFFFF')
+          .border({ width: 1, color: '#E7EBF1' })
           .enabled(this.draftComplete() && !this.busy)
           .onClick(() => {
             this.send('预览当前任务草稿的几何路线');
           })
         Button(this.savedSignature === JSON.stringify(this.draft) ? '草稿已保存在本机' : '保存本机草稿')
           .width('100%')
-          .height(38)
-          .margin({ top: 6 })
-          .backgroundColor('#0B6E4F')
+          .height(44)
+          .margin({ top: 8 })
+          .fontColor('#0B0F14')
+          .backgroundColor('#E6FF3B')
           .enabled(this.draftComplete() && this.savedSignature !== JSON.stringify(this.draft))
           .onClick(() => {
             this.saveDraft();
           })
       }
       .width('100%')
-      .padding(12)
-      .margin({ top: 10 })
-      .backgroundColor('#F0F7F3')
-      .border({ width: 1, color: '#A9C9BA' })
-      .borderRadius(12)
+      .padding(16)
+      .margin({ top: 12 })
+      .backgroundColor('#FFFFFF')
+      .border({ width: 1, color: '#E7EBF1' })
+      .borderRadius(24)
       .alignItems(HorizontalAlign.Start)
     }
   }
@@ -1463,31 +1509,33 @@ struct AgentPage {
             }, (message: ChatMessage) => message.id)
             if (this.terrain !== null) {
               Column() {
-                Text('演示地形 REV ' + String(this.terrain.revision) + ' · ' + String(this.terrain.count) +
-                  ' 个网格 · 最大 Δ ' + String(this.terrain.maxDelta) + ' m')
+                Text('演示地形 · ' + String(this.terrain.count) + ' 个网格 · 最大高差 ' +
+                  String(this.terrain.maxDelta) + ' 米')
                   .width('100%')
-                  .fontSize(12)
-                  .fontColor('#7A4E00')
+                  .fontSize(14)
+                  .fontColor('#0B0F14')
                 Button('分析这次演示变化对航线的影响')
                   .width('100%')
-                  .height(36)
-                  .margin({ top: 7 })
-                  .backgroundColor('#B54708')
+                  .height(44)
+                  .margin({ top: 8 })
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#E6FF3B')
                   .enabled(!this.busy)
                   .onClick(() => {
                     this.send('分析最新地形变化对当前航线的影响');
                   })
-                Text('合成 DEM，仅用于验证工具链路；不是实测地形、碰撞判定或净空结论。')
+                Text('这是演示用的地形变化，不是实测，也不能当作净空结论。')
                   .width('100%')
-                  .fontSize(11)
-                  .fontColor('#7A4E00')
-                  .margin({ top: 5 })
+                  .fontSize(13)
+                  .fontColor('#5B6573')
+                  .margin({ top: 8 })
               }
               .width('100%')
-              .padding(10)
-              .margin({ top: 8 })
-              .backgroundColor('#FFF4D6')
-              .borderRadius(8)
+              .padding(16)
+              .margin({ top: 12 })
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
+              .borderRadius(24)
               .alignItems(HorizontalAlign.Start)
             }
             this.draftCard()
@@ -1557,19 +1605,40 @@ struct AgentPage {
               .alignItems(HorizontalAlign.Start)
             }
             if (this.messages.length > 0) {
-              Row({ space: 6 }) {
-                Button('查询状态').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('查询当前飞行状态');
-                })
-                Button('地点列表').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('列出已登记地点');
-                })
-                Button('记录摘要').layoutWeight(1).fontSize(11).enabled(!this.busy).onClick(() => {
-                  this.send('总结本次任务记录');
-                })
+              Row({ space: 8 }) {
+                Button('查询状态')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('查询当前飞行状态');
+                  })
+                Button('地点列表')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('列出已登记地点');
+                  })
+                Button('记录摘要')
+                  .layoutWeight(1)
+                  .fontSize(13)
+                  .fontColor('#0B0F14')
+                  .backgroundColor('#FFFFFF')
+                  .border({ width: 1, color: '#E7EBF1' })
+                  .enabled(!this.busy)
+                  .onClick(() => {
+                    this.send('总结本次任务记录');
+                  })
               }
               .width('100%')
-              .margin({ top: 10 })
+              .margin({ top: 12 })
             }
           }
           .width('100%')
@@ -1590,24 +1659,30 @@ struct AgentPage {
             })
           Row({ space: 7 }) {
             Button(this.webSearch ? '联网：开' : '联网：关')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor(this.webSearch ? '#0B6E4F' : '#82908A')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor(this.webSearch ? '#E6FF3B' : '#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .onClick(() => {
                 this.webSearch = !this.webSearch;
               })
             Button('导出')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor('#355C7D')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor('#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(this.messages.length > 0)
               .onClick(() => {
                 this.exportConversation();
               })
             Button(this.clearArmed ? '确认清空' : '清空')
-              .height(34)
-              .fontSize(11)
-              .backgroundColor(this.clearArmed ? '#B42318' : '#82908A')
+              .height(36)
+              .fontSize(13)
+              .fontColor('#0B0F14')
+              .backgroundColor(this.clearArmed ? '#E6FF3B' : '#FFFFFF')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(!this.busy && this.messages.length > 0)
               .onClick(() => {
                 this.clear();
@@ -1617,7 +1692,8 @@ struct AgentPage {
               .width(76)
               .height(44)
               .fontColor('#0B0F14')
-              .backgroundColor(this.busy ? '#F6C7A1' : '#E6FF3B')
+              .backgroundColor(this.busy ? '#FFFFFF' : '#E6FF3B')
+              .border({ width: 1, color: '#E7EBF1' })
               .enabled(this.busy || (this.connection === 'online' && this.input.trim().length > 0))
               .onClick(() => {
                 if (this.busy) {

@@ -454,6 +454,52 @@ export function wgsInsightRequest(card: IntakeCard): InsightRequest | null {
   };
 }
 
+function hasHan(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code >= 0x4e00 && code <= 0x9fff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 工具来源只保留给人看的中文。英文内部名改成短中文，或直接不显示。 */
+export function audienceSource(source: string): string {
+  const text = source.trim();
+  if (text.length === 0) {
+    return '';
+  }
+  const lower = text.toLowerCase();
+  if (lower.indexOf('open-meteo') >= 0) {
+    return '时段天气预报';
+  }
+  if (lower.indexOf('planner') >= 0 || lower.indexOf('astar') >= 0) {
+    return '几何路线计算';
+  }
+  if (lower.indexOf('px4') >= 0) {
+    return '演练遥测';
+  }
+  if (!hasHan(text)) {
+    return '';
+  }
+  if (text.indexOf('M3') >= 0 || text.indexOf('M4') >= 0 || text.indexOf('WGS84') >= 0 ||
+    text.indexOf('ENU') >= 0 || lower.indexOf('unavailable') >= 0 || lower.indexOf('not_implemented') >= 0) {
+    return '';
+  }
+  return text;
+}
+
+export function formatLonLat(point: number[]): string {
+  if (point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
+    return '';
+  }
+  if (point[0] < -180 || point[0] > 180 || point[1] < -90 || point[1] > 90) {
+    return '';
+  }
+  return '经度 ' + point[0].toFixed(6) + '，纬度 ' + point[1].toFixed(6);
+}
+
 export function riskLabel(status: string): string {
   if (status === 'no_change_data') {
     return '还没有地形变化数据';

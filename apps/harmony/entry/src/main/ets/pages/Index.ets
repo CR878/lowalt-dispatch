@@ -49,22 +49,13 @@ struct HomeEntryTile {
           .backgroundColor('#FFFFFF')
       } else if (this.art === 'agent') {
         Column() {
-          Text('航线依据')
-            .fontSize(22)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#0B0F14')
-          Text('对话 · 工具 · 工单')
-            .fontSize(13)
-            .fontColor('#0B0F14')
-            .margin({ top: 6 })
+          LineIcon({ kind: 'agent', color: '#0B0F14', iconSize: 48 })
         }
         .width('100%')
         .height(132)
-        .padding({ left: 16 })
         .borderRadius(16)
-        .alignItems(HorizontalAlign.Start)
         .justifyContent(FlexAlign.Center)
-        .backgroundColor('#E6FF3B')
+        .backgroundColor('#F3F6FA')
       }
       Row() {
         Column() {

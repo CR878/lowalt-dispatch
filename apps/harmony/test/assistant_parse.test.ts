@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { intakeIdFromTraces, parseIntakeCard, toolSummary } from './.generated/model/assistant_activity.ts';
+import { audienceSource, formatLonLat, intakeIdFromTraces, parseIntakeCard, toolSummary } from './.generated/model/assistant_activity.ts';
 import {
   parseAssistantHealth,
   parseAssistantNdjson,
@@ -346,6 +346,11 @@ function main(): void {
     result: { intake_id: 'intake-9', status: 'created' },
   }];
   assert(intakeIdFromTraces(traces) === 'intake-9', 'intake id comes from the create tool');
+  assert(formatLonLat([115.84, 28.76]) === '经度 115.840000，纬度 28.760000', 'coordinates read as longitude and latitude');
+  assert(audienceSource('planner.astar') === '几何路线计算', 'planner source becomes plain Chinese');
+  assert(audienceSource('Open-Meteo hourly') === '时段天气预报', 'forecast source becomes plain Chinese');
+  assert(audienceSource('仓库项目文档') === '仓库项目文档', 'Chinese source stays visible');
+  assert(audienceSource('M4 遥测') === '' && audienceSource('local-tool') === '', 'internal sources stay off the page');
 
   console.log('assistant and map tests passed');
 }
