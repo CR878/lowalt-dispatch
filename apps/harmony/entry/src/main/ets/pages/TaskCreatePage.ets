@@ -15,6 +15,7 @@ import {
   SceneDocument,
   Task
 } from '../model/types';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 @Component
@@ -288,7 +289,9 @@ struct TaskCreatePage {
   }
 
   build() {
-    Column() {
+    Stack() {
+      PageBackdrop()
+      Column() {
         TopBar({ title: '新建任务', showBack: true })
         Scroll() {
           Column() {
@@ -339,7 +342,9 @@ struct TaskCreatePage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F3F6FA')
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder

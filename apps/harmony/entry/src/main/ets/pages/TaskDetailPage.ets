@@ -12,6 +12,7 @@ import {
   RouteRecord,
   Task
 } from '../model/types';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 interface DetailParams {
@@ -105,7 +106,9 @@ struct TaskDetailPage {
   }
 
   build() {
-    Column() {
+    Stack() {
+      PageBackdrop()
+      Column() {
         TopBar({ title: '任务详情', showBack: true })
         Scroll() {
           Column() {
@@ -168,7 +171,9 @@ struct TaskDetailPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F3F6FA')
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder

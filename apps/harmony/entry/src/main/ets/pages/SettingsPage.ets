@@ -6,6 +6,7 @@ import { AppSettings, DEFAULT_API_BASE, DEFAULT_ASSISTANT_BASE, SettingsStore } 
 import { AssistantHealth } from '../model/assistant_types';
 import { Health } from '../model/types';
 import { BottomNav } from '../view/BottomNav';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -117,7 +118,9 @@ struct SettingsPage {
   }
 
   build() {
-    Column() {
+    Stack() {
+      PageBackdrop()
+      Column() {
         TopBar({ title: '设置', showBack: true })
         Scroll() {
           Column() {
@@ -297,6 +300,8 @@ struct SettingsPage {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F3F6FA')
+    }
+    .width('100%')
+    .height('100%')
   }
 }

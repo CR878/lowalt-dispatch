@@ -1,6 +1,7 @@
 import { AlertStore } from '../client/AlertStore';
 import { LocalAlert } from '../model/types';
 import { isWireframeStandIn } from '../view/DroneArt';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 interface LoadedPicture {
@@ -29,7 +30,9 @@ struct AlertsPage {
   }
 
   build() {
-    Column() {
+    Stack() {
+      PageBackdrop()
+      Column() {
         TopBar({ title: '告警', showBack: true })
         if (this.alerts.length === 0) {
           Column() {
@@ -120,7 +123,9 @@ struct AlertsPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F3F6FA')
+    }
+    .width('100%')
+    .height('100%')
   }
 }
 

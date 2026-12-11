@@ -5,6 +5,7 @@ import { showPosition } from '../model/show';
 import { Task } from '../model/types';
 import { BottomNav } from '../view/BottomNav';
 import { DroneThumb } from '../view/DroneArt';
+import { PageBackdrop } from '../view/PageBackdrop';
 import { TopBar } from '../view/TopBar';
 
 @Entry
@@ -34,7 +35,9 @@ struct TaskListPage {
   }
 
   build() {
-    Column() {
+    Stack() {
+      PageBackdrop()
+      Column() {
         TopBar({ title: '任务列表', showBack: true })
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 10 }) {
@@ -154,6 +157,8 @@ struct TaskListPage {
       }
       .width('100%')
       .height('100%')
-      .backgroundColor('#F3F6FA')
+    }
+    .width('100%')
+    .height('100%')
   }
 }
