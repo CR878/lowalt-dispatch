@@ -1,9 +1,9 @@
 import { image } from '@kit.ImageKit';
 import { AppHost } from '../client/AppHost';
 import { MapFrameStore } from '../common/MapFrame';
-import { lngLatToEnu, OFFLINE_IMAGE_BOUNDS } from '../common/EnuGeo';
+import { lngLatToEnu, OFFLINE_IMAGE_BOUNDS, routeLeavesOfflineImage } from '../common/EnuGeo';
 import { sampleDrill } from '../model/drill_preview';
-import { collectBounds, MapBounds } from '../model/map_math';
+import { MapBounds, viewBounds } from '../model/map_math';
 import {
   mapCanvas,
   mapEnd,
@@ -191,9 +191,10 @@ export struct EnuSketchCanvas {
       return;
     }
     this.navigating = false;
-    const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
-    this.fitBounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
-    if (this.showBasemap) {
+    const preview = MapFrameStore.preview;
+    this.fitBounds = viewBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
+    const outsideImage = preview !== null && preview.geographic && routeLeavesOfflineImage(preview.waypoints);
+    if (this.showBasemap && !outsideImage) {
       this.fitBasemapCover();
       return;
     }

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { audienceSource, formatLonLat, intakeIdFromTraces, parseIntakeCard, toolSummary } from './.generated/model/assistant_activity.ts';
+import { audienceSource, formatLonLat, geographicPreview, intakeIdFromTraces, parseIntakeCard, toolSummary } from './.generated/model/assistant_activity.ts';
+import { enuToLngLat } from './.generated/common/EnuGeo.ts';
+import { previewInsightRequest } from './.generated/model/drill_preview.ts';
 import {
   parseAssistantHealth,
   parseAssistantNdjson,
@@ -58,6 +60,7 @@ function sampleResult(): AssistantResult {
       source: 'planner.astar',
       assumptions: '仅几何预览',
       dispatch_enabled: false,
+      geographic: false,
     },
     risk: null,
     task_status: null,
@@ -351,6 +354,12 @@ function main(): void {
   assert(audienceSource('Open-Meteo hourly') === '时段天气预报', 'forecast source becomes plain Chinese');
   assert(audienceSource('仓库项目文档') === '仓库项目文档', 'Chinese source stays visible');
   assert(audienceSource('M4 遥测') === '' && audienceSource('local-tool') === '', 'internal sources stay off the page');
+  const drawn = geographicPreview(progressed!);
+  assert(drawn !== null && drawn.geographic && drawn.waypoints.length === 2, 'saved coordinates become a map preview');
+  const restored = enuToLngLat(drawn!.waypoints[0]);
+  assert(Math.abs(restored[0] - 115.8) < 1e-9 && Math.abs(restored[1] - 28.6) < 1e-9,
+    'map preview converts back to the original longitude and latitude');
+  assert(previewInsightRequest(drawn!, null) === null, 'geographic preview does not request local-meter timing');
 
   console.log('assistant and map tests passed');
 }

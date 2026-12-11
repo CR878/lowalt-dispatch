@@ -172,7 +172,8 @@ function parsePreview(raw: JsonValue): PreviewRoute | null {
     waypoint_count: count,
     source: optionalText(obj, 'source'),
     assumptions: optionalText(obj, 'assumptions'),
-    dispatch_enabled: false
+    dispatch_enabled: false,
+    geographic: false
   };
 }
 

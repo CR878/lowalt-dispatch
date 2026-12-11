@@ -109,6 +109,8 @@ assert(agent.includes("url: 'pages/MapPage'"), 'assistant preview still opens Ma
 assert(agent.includes('工具执行记录'), 'assistant shows tool activity');
 assert(agent.includes('航线规划过程'), 'assistant shows planning progress when an intake returns');
 assert(agent.includes('没有保存阶段记录'), 'missing planning stages stay explicit');
+assert(agent.includes('在地图看这条航线'), 'intake route can open the map');
+assert(!agent.includes('这里不把经纬度画上去'), 'intake route is no longer described as undrawable');
 assert(!agent.includes('JSON.stringify({ arguments'), 'assistant does not dump raw tool JSON');
 assert(!agent.includes('尚无 WGS84') && !agent.includes('不进入 M3') && !agent.includes('turn_id') && !agent.includes('REV '),
   'assistant hides internal field names');

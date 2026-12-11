@@ -49,8 +49,11 @@ export class MapBridge {
   }
 
   static setFocus(point: number[], label: string): void {
-    if (point.length !== 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1]) ||
-      point[0] < 0 || point[0] > 3000 || point[1] < 0 || point[1] > 3000) {
+    if (point.length !== 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
+      return;
+    }
+    // 0–3000 仍是局部示意。经纬度换算后的点可以超出这块，但拒绝明显无意义的数值。
+    if (Math.abs(point[0]) > 2000000 || Math.abs(point[1]) > 2000000) {
       return;
     }
     MapBridge.focus = { point: [point[0], point[1]], label: label.slice(0, 120) };

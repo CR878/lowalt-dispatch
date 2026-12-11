@@ -499,6 +499,9 @@ export function insightRequestForEnu(
 }
 
 export function previewInsightRequest(route: PreviewRoute, speed: number | null): InsightRequest | null {
+  if (route.geographic) {
+    return null;
+  }
   const source = route.source.length > 0 ? route.source : 'geometry_only';
   return insightRequestForEnu(route.route_id, null, source, route.waypoints, speed);
 }

@@ -38,6 +38,21 @@ export function lngLatToEnu(lngLat: number[]): number[] {
   ];
 }
 
+/** 航点里只要有一个落在离线影像四角之外，就说明这块底图盖不住整条航线。 */
+export function routeLeavesOfflineImage(points: number[][]): boolean {
+  for (let i = 0; i < points.length; i++) {
+    if (points[i].length < 2 || !Number.isFinite(points[i][0]) || !Number.isFinite(points[i][1])) {
+      continue;
+    }
+    const ll = enuToLngLat(points[i]);
+    if (ll[0] < OFFLINE_IMAGE_BOUNDS.west || ll[0] > OFFLINE_IMAGE_BOUNDS.east ||
+      ll[1] < OFFLINE_IMAGE_BOUNDS.south || ll[1] > OFFLINE_IMAGE_BOUNDS.north) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function formatLngLat(lngLat: number[]): string {
   return lngLat[0].toFixed(6) + ', ' + lngLat[1].toFixed(6);
 }

@@ -8,7 +8,7 @@ import { readRawText } from '../client/RawFile';
 import { Repository } from '../client/Repository';
 import { SettingsStore } from '../client/SettingsStore';
 import { MapFrameStore } from '../common/MapFrame';
-import { enuToLngLat, formatLngLat, OFFLINE_IMAGE_REGISTERED } from '../common/EnuGeo';
+import { enuToLngLat, formatLngLat, OFFLINE_IMAGE_REGISTERED, routeLeavesOfflineImage } from '../common/EnuGeo';
 import type { InsightRead, InsightRequest, PreviewRoute, RouteInsight, RoutePointFocus, WaypointTime } from '../model/assistant_types';
 import {
   bindInsight,
@@ -110,6 +110,7 @@ struct MapPage {
   @State focusEpoch: number = 0;
   @State apiLevel: number = 20;
   @State satelliteHint: string = '';
+  @State coverageNote: string = '';
   @State pageVisible: boolean = true;
   @StorageLink('mapTapSerial') @Watch('onStoredTap') mapTapSerial: number = 0;
   @StorageLink('mapTierSerial') @Watch('onTier') tierSerial: number = 0;
@@ -147,7 +148,10 @@ struct MapPage {
     }
     this.previewDoc = MapBridge.getPreview();
     const bridged = MapBridge.consumeFocus();
-    if (this.taskId.length === 0 && DrillSession.getTaskId().length > 0) {
+    if (this.previewDoc !== null && this.previewDoc.geographic) {
+      this.taskId = '';
+      this.requestedRouteId = '';
+    } else if (this.taskId.length === 0 && DrillSession.getTaskId().length > 0) {
       this.taskId = DrillSession.getTaskId();
       if (this.requestedRouteId.length === 0) {
         this.requestedRouteId = DrillSession.getRouteId();
@@ -156,8 +160,7 @@ struct MapPage {
     this.adoptSession(true);
     if (this.drillEvidence === null && bridged !== null) {
       this.focusDoc = bridged;
-      this.detailText = bridged.label + ' · E ' + String(bridged.point[0]) + ' m / N ' +
-        String(bridged.point[1]) + ' m。位置来自所选工具结果或演示地形，不代表实测。';
+      this.detailText = this.focusCaption(bridged);
     }
     MapFrameStore.owner = 'map';
     this.load();
@@ -271,6 +274,7 @@ struct MapPage {
         this.basemapStyle = 'street';
         this.satelliteHint = '当前系统版本不支持卫星图';
       }
+      this.refreshCoverageNote();
       this.publish('fit');
     } else if (event === 'p0-fail') {
       // 演示锁定离线地理底图。在线瓦片会被 OSM 拦截页替换，不能盖住 P2。
@@ -288,6 +292,28 @@ struct MapPage {
     if (typeof note === 'string' && note.length > 0) {
       this.satelliteHint = note;
     }
+    this.refreshCoverageNote();
+  }
+
+  private focusCaption(focus: MapFocus): string {
+    const local = focus.point[0] >= 0 && focus.point[0] <= 3000 && focus.point[1] >= 0 && focus.point[1] <= 3000;
+    if (local) {
+      return focus.label + ' · E ' + String(focus.point[0]) + ' m / N ' +
+        String(focus.point[1]) + ' m。位置来自所选工具结果或演示地形，不代表实测。';
+    }
+    const ll = enuToLngLat(focus.point);
+    return focus.label + ' · 经度 ' + ll[0].toFixed(6) + '，纬度 ' + ll[1].toFixed(6) +
+      '。这是规划参考位置，不是实测，也不是正在飞行。';
+  }
+
+  private refreshCoverageNote(): void {
+    const preview = this.previewDoc;
+    if (preview === null || !preview.geographic || this.shownTier !== 'p2' ||
+      !routeLeavesOfflineImage(preview.waypoints)) {
+      this.coverageNote = '';
+      return;
+    }
+    this.coverageNote = '离线底图没有覆盖这条航线所在的地区。航线仍按规划坐标画出，不是底图画错。';
   }
 
   private onStoredTap(): void {
@@ -338,13 +364,21 @@ struct MapPage {
     const source = Repository.get();
     source.getScene('v0').then((scene: SceneDocument) => {
       this.sceneDoc = scene;
-      this.summary = '障碍 ' + String(scene.counts.obstacles) + ' · 禁飞区 ' +
-        String(scene.counts.restriction_zones) + ' · 备降点 ' + String(scene.counts.landing_sites);
+      if (this.previewDoc === null || !this.previewDoc.geographic) {
+        this.summary = '障碍 ' + String(scene.counts.obstacles) + ' · 禁飞区 ' +
+          String(scene.counts.restriction_zones) + ' · 备降点 ' + String(scene.counts.landing_sites);
+      }
       this.publish('fit');
     }).catch((err: Object) => {
       this.errorText = AlertStore.recordFromError('地图场景', err);
     });
     if (this.taskId.length === 0 && this.previewDoc !== null) {
+      if (this.previewDoc.geographic) {
+        this.summary = '工单航线 · ' + String(this.previewDoc.waypoint_count) + ' 个航点 · 未下发';
+        this.refreshCoverageNote();
+        this.publish('fit');
+        return;
+      }
       this.summary = '预览 · ' + String(this.previewDoc.waypoint_count) + ' 个航点';
       this.loadInsight();
       return;
@@ -1081,6 +1115,14 @@ struct MapPage {
           mapStyle: this.basemapStyle,
           satelliteEnabled: this.satelliteEnabled()
         })
+        if (this.coverageNote.length > 0) {
+          Text(this.coverageNote)
+            .width('100%')
+            .fontSize(typeCaption)
+            .fontColor('#0B0F14')
+            .backgroundColor('#FFFFFF')
+            .padding({ left: 16, right: 16, top: 8, bottom: 8 })
+        }
         if (this.satelliteHint.length > 0) {
           Text(this.satelliteHint)
             .width('100%')

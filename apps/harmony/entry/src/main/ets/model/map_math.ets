@@ -1,3 +1,4 @@
+import type { PreviewRoute } from './assistant_types';
 import type { GeoPolygon, Position, RouteRecord, SceneDocument, Task } from './types';
 
 export interface MapBounds {
@@ -41,6 +42,41 @@ export function collectBounds(
     }
   }
   const margin = Math.max(80, Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) * 0.08);
+  bounds.minX -= margin;
+  bounds.maxX += margin;
+  bounds.minY -= margin;
+  bounds.maxY += margin;
+  return bounds;
+}
+
+export function viewBounds(
+  scene: SceneDocument | null,
+  task: Task | null,
+  route: RouteRecord | null,
+  previewRoute: PreviewRoute | null
+): MapBounds {
+  const preview = previewRoute === null ? [] : previewRoute.waypoints;
+  if (previewRoute !== null && previewRoute.geographic && preview.length >= 2) {
+    return previewOnlyBounds(preview);
+  }
+  return collectBounds(scene, task, route, preview);
+}
+
+/** 只包住预览航点。用于经纬度换算后的工单航线，避免和上海示意场景挤在同一视野里。 */
+export function previewOnlyBounds(preview: number[][]): MapBounds {
+  const bounds: MapBounds = {
+    minX: preview.length > 0 ? preview[0][0] : 0,
+    maxX: preview.length > 0 ? preview[0][0] : 3000,
+    minY: preview.length > 0 ? preview[0][1] : 0,
+    maxY: preview.length > 0 ? preview[0][1] : 3000
+  };
+  for (let i = 0; i < preview.length; i++) {
+    if (preview[i].length >= 2) {
+      includePoint(bounds, preview[i][0], preview[i][1]);
+    }
+  }
+  const span = Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+  const margin = Math.max(80, span * 0.08);
   bounds.minX -= margin;
   bounds.maxX += margin;
   bounds.minY -= margin;

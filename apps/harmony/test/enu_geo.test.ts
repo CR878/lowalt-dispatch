@@ -8,7 +8,8 @@ import {
   enuToLngLat,
   lngLatToEnu,
   OFFLINE_IMAGE_BOUNDS,
-  OFFLINE_IMAGE_REGISTERED
+  OFFLINE_IMAGE_REGISTERED,
+  routeLeavesOfflineImage
 } from './.generated/common/EnuGeo.ts';
 
 function assert(condition: boolean, message: string): void {
@@ -57,5 +58,21 @@ const far = enuToImagePixel(3000, 3000, OFFLINE_IMAGE_BOUNDS, 1280, 1280);
 assert(origin[0] > 0 && origin[0] < 1280 && origin[1] > 0 && origin[1] < 1280, 'anchor pixel inside offline image');
 assert(far[0] > origin[0] && far[1] < origin[1], 'east-north is right and up on the image');
 assert(far[0] < 1280 && far[1] > 0, '3000 m corner stays inside the image');
+
+const places: number[][] = [
+  [121.50, 31.24],
+  [115.84, 28.76],
+  [113.93, 22.48]
+];
+for (let i = 0; i < places.length; i++) {
+  const original = places[i];
+  const back = enuToLngLat(lngLatToEnu(original));
+  assert(Math.abs(back[0] - original[0]) < 1e-9 && Math.abs(back[1] - original[1]) < 1e-9,
+    'lngLat round trip ' + String(original[0]));
+}
+const nanchang = lngLatToEnu([115.84, 28.76]);
+const shanghai = lngLatToEnu([121.49, 31.24]);
+assert(routeLeavesOfflineImage([nanchang]), 'nanchang leaves the offline image');
+assert(!routeLeavesOfflineImage([shanghai]), 'a point inside the image stays covered');
 
 console.log('enu geo tests passed');

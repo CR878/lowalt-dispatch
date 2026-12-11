@@ -99,6 +99,8 @@ export interface PreviewRoute {
   source: string;
   assumptions: string;
   dispatch_enabled: boolean;
+  /** 航点由经纬度换算而来。时序不能按局部米制再算一遍。 */
+  geographic: boolean;
 }
 
 export interface RiskSegment {

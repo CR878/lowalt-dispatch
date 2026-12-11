@@ -1,5 +1,6 @@
+import { lngLatToEnu } from '../common/EnuGeo';
 import type { JsonObject, JsonValue } from './json_types';
-import type { InsightRequest, ToolTrace } from './assistant_types';
+import type { InsightRequest, PreviewRoute, ToolTrace } from './assistant_types';
 
 export interface PlanningStepView {
   key: string;
@@ -498,6 +499,41 @@ export function formatLonLat(point: number[]): string {
     return '';
   }
   return '经度 ' + point[0].toFixed(6) + '，纬度 ' + point[1].toFixed(6);
+}
+
+/** 把工单经纬度换成地图预览用的局部坐标。画线时会再换回原来的经纬度。 */
+export function geographicPreview(card: IntakeCard): PreviewRoute | null {
+  if (card.frame !== 'WGS84' || card.waypoints.length < 2) {
+    return null;
+  }
+  const enu: number[][] = [];
+  for (let i = 0; i < card.waypoints.length; i++) {
+    const point = card.waypoints[i];
+    if (point.length < 2 || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) {
+      return null;
+    }
+    enu.push(lngLatToEnu([point[0], point[1]]));
+  }
+  let lengthM = 0;
+  if (card.lengthKm.length > 0) {
+    const km = Number(card.lengthKm);
+    if (Number.isFinite(km) && km >= 0) {
+      lengthM = km * 1000;
+    }
+  }
+  const routeId = card.routeId.length > 0 ? card.routeId : card.intakeId;
+  return {
+    status: 'geometry_only',
+    route_id: routeId,
+    draft_digest: card.intakeId,
+    waypoints: enu,
+    length_m: lengthM,
+    waypoint_count: enu.length,
+    source: '工单航线',
+    assumptions: '几何参考，未下发，不是真实飞行。',
+    dispatch_enabled: false,
+    geographic: true
+  };
 }
 
 export function riskLabel(status: string): string {

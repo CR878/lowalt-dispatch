@@ -9,6 +9,7 @@ import { SettingsStore } from '../client/SettingsStore';
 import {
   audienceSource,
   formatLonLat,
+  geographicPreview,
   intakeIdFromTraces,
   parseIntakeCard,
   riskLabel,
@@ -546,6 +547,20 @@ struct AgentPage {
     this.errorText = '任务草稿已保存在本机。它还不是正式任务，也没有派出飞机。';
   }
 
+  private showIntakeRoute(): void {
+    const card = this.intakeCard;
+    if (card === null) {
+      return;
+    }
+    const route = geographicPreview(card);
+    if (route === null) {
+      return;
+    }
+    MapBridge.setPreview(route);
+    MapBridge.setFocus(route.waypoints[0], '工单航线起点');
+    router.pushUrl({ url: 'pages/MapPage' });
+  }
+
   private showPreview(route: PreviewRoute): void {
     this.preview = route;
     MapBridge.setPreview(route);
@@ -615,7 +630,7 @@ struct AgentPage {
   }
 
   private loadPreviewTiming(route: PreviewRoute): void {
-    if (this.client === null) {
+    if (this.client === null || route.geographic) {
       return;
     }
     const request = previewInsightRequest(route, null);
@@ -1318,8 +1333,17 @@ struct AgentPage {
             .fontColor('#0B0F14')
             .margin({ top: 6 })
         }
-        if (this.intakeCard!.frame === 'WGS84') {
-          Text('这条航线按经纬度保存。地图页只叠加局部示意航线，这里不把经纬度画上去。')
+        if (this.intakeCard!.waypoints.length >= 2) {
+          Button('在地图看这条航线')
+            .width('100%')
+            .height(44)
+            .margin({ top: 10 })
+            .fontColor('#0B0F14')
+            .backgroundColor('#E6FF3B')
+            .onClick(() => {
+              this.showIntakeRoute();
+            })
+          Text('地图会画出这条规划航线。它还没有下发，也不是正在飞行。')
             .width('100%')
             .fontSize(13)
             .lineHeight(20)

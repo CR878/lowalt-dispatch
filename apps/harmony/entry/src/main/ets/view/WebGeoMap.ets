@@ -1,7 +1,7 @@
 import { webview } from '@kit.ArkWeb';
 import { MapFrameStore } from '../common/MapFrame';
 import { enuToLngLat, lngLatToEnu } from '../common/EnuGeo';
-import { collectBounds } from '../model/map_math';
+import { viewBounds } from '../model/map_math';
 import { Position } from '../model/types';
 
 let webReady: () => void = (): void => {};
@@ -171,8 +171,7 @@ export struct WebGeoMap {
   }
 
   private pushFit(): void {
-    const preview = MapFrameStore.preview === null ? [] : MapFrameStore.preview.waypoints;
-    const bounds = collectBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, preview);
+    const bounds = viewBounds(MapFrameStore.scene, MapFrameStore.task, MapFrameStore.route, MapFrameStore.preview);
     const sw = enuToLngLat([bounds.minX, bounds.minY]);
     const ne = enuToLngLat([bounds.maxX, bounds.maxY]);
     const box = JSON.stringify({ west: sw[0], south: sw[1], east: ne[0], north: ne[1] });
