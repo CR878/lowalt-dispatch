@@ -87,6 +87,35 @@ struct SettingsPage {
     });
   }
 
+  @Builder
+  sourceRow(value: string, label: string) {
+    Row() {
+      Radio({ value: value, group: 'source' })
+        .checked(this.mode === value)
+        .radioStyle({ checkedBackgroundColor: '#0B0F14' })
+        .onChange((on: boolean) => {
+          if (on) {
+            this.mode = value;
+          }
+        })
+      Text(label)
+        .fontSize(15)
+        .fontColor('#0B0F14')
+        .margin({ left: 8 })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .height(48)
+    .padding({ left: 12, right: 12 })
+    .margin({ top: value === 'http' ? 8 : 0 })
+    .backgroundColor(this.mode === value ? '#E6FF3B' : '#F3F6FA')
+    .borderRadius(18)
+    .alignItems(VerticalAlign.Center)
+    .onClick(() => {
+      this.mode = value;
+    })
+  }
+
   build() {
     Column() {
         TopBar({ title: '设置', showBack: true })
@@ -122,61 +151,47 @@ struct SettingsPage {
             .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
 
+            Text('数据源')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ bottom: 8 })
             Column() {
-              Text('数据源')
-                .fontSize(16)
-                .fontWeight(FontWeight.Medium)
-              Row() {
-                Radio({ value: 'mock', group: 'source' })
-                  .checked(this.mode === 'mock')
-                  .radioStyle({ checkedBackgroundColor: '#0B0F14' })
-                  .onChange((on: boolean) => {
-                    if (on) {
-                      this.mode = 'mock';
-                    }
-                  })
-                Text('本地示例')
-                  .margin({ left: 8 })
-              }
-              .margin({ top: 8 })
-              Row() {
-                Radio({ value: 'http', group: 'source' })
-                  .checked(this.mode === 'http')
-                  .radioStyle({ checkedBackgroundColor: '#0B0F14' })
-                  .onChange((on: boolean) => {
-                    if (on) {
-                      this.mode = 'http';
-                    }
-                  })
-                Text('真实接口')
-                  .margin({ left: 8 })
-              }
-              .margin({ top: 8 })
+              this.sourceRow('mock', '本地示例')
+              this.sourceRow('http', '真实接口')
+            }
+            .width('100%')
+            .padding(14)
+            .margin({ bottom: 16 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+            .alignItems(HorizontalAlign.Start)
 
-              Text('服务地址')
-                .fontSize(16)
-                .fontWeight(FontWeight.Medium)
-                .margin({ top: 16 })
+            Text('服务地址')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ bottom: 8 })
+            Column() {
               Text('填手机实际能访问的地址。留空则用默认地址。')
                 .fontSize(13)
                 .fontColor('#5B6573')
-                .margin({ top: 4 })
               TextInput({ text: this.apiBase, placeholder: '默认地址' })
                 .width('100%')
                 .height(44)
                 .margin({ top: 8 })
-                .backgroundColor('#F2FFFFFF')
+                .backgroundColor('#F3F6FA')
+                .borderRadius(18)
                 .onChange((value: string) => {
                   this.apiBase = value;
                 })
-
               Text('测试连接只检查这个地址能不能打开，不代表已经在飞。')
-                .fontSize(13)
+                .fontSize(12)
                 .fontColor('#5B6573')
                 .margin({ top: 8 })
-
               Button(this.testing ? '正在测试…' : '测试连接')
                 .width('100%')
+                .height(44)
                 .margin({ top: 12 })
                 .backgroundColor('#FFFFFF')
                 .fontColor('#0B0F14')
@@ -190,25 +205,37 @@ struct SettingsPage {
                 .onClick(() => {
                   this.testConnection();
                 })
-              Text('助手地址')
-                .fontSize(16)
-                .fontWeight(FontWeight.Medium)
-                .margin({ top: 18 })
+            }
+            .width('100%')
+            .padding(14)
+            .margin({ bottom: 16 })
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+            .alignItems(HorizontalAlign.Start)
+
+            Text('助手地址')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ bottom: 8 })
+            Column() {
               Text('调度助手单独使用这个地址。连上不代表云端模型已开通。')
                 .fontSize(13)
                 .fontColor('#5B6573')
-                .margin({ top: 4 })
               TextInput({ text: this.assistantBase, placeholder: '默认地址' })
                 .width('100%')
                 .height(44)
                 .margin({ top: 8 })
-                .backgroundColor('#F2FFFFFF')
+                .backgroundColor('#F3F6FA')
+                .borderRadius(18)
                 .onChange((value: string) => {
                   this.assistantBase = value;
                 })
               Button(this.testingAssistant ? '正在测试助手…' : '测试助手连接')
                 .width('100%')
-                .margin({ top: 8 })
+                .height(44)
+                .margin({ top: 12 })
                 .backgroundColor('#FFFFFF')
                 .fontColor('#0B0F14')
                 .border({ width: 1, color: '#E7EBF1' })
@@ -221,36 +248,6 @@ struct SettingsPage {
                 .onClick(() => {
                   this.testAssistant();
                 })
-              Button('保存')
-                .width('100%')
-                .margin({ top: 8 })
-                .backgroundColor('#E6FF3B')
-                .fontColor('#0B0F14')
-                .borderRadius(999)
-                .stateStyles({
-                  pressed: { .backgroundColor('#D3F11F') },
-                  normal: { .backgroundColor('#E6FF3B') }
-                })
-                .onClick(() => {
-                  this.save();
-                })
-
-              if (this.message.length > 0) {
-                Text(this.message)
-                  .fontSize(13)
-                  .fontColor('#0B0F14')
-                  .margin({ top: 12 })
-              }
-              if (this.errorText.length > 0) {
-                Text(this.errorText)
-                  .fontSize(13)
-                  .fontColor('#B42318')
-                  .margin({ top: 12 })
-              }
-              Text('保存后，首页、任务和地图都会改用所选数据源。测试连接只访问上面的地址。')
-                .fontSize(12)
-                .fontColor('#5B6573')
-                .margin({ top: 16 })
             }
             .width('100%')
             .padding(14)
@@ -259,6 +256,37 @@ struct SettingsPage {
             .borderRadius(24)
             .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
+
+            Button('保存')
+              .width('100%')
+              .height(52)
+              .margin({ top: 20 })
+              .backgroundColor('#E6FF3B')
+              .fontColor('#0B0F14')
+              .borderRadius(999)
+              .stateStyles({
+                pressed: { .backgroundColor('#D3F11F') },
+                normal: { .backgroundColor('#E6FF3B') }
+              })
+              .onClick(() => {
+                this.save();
+              })
+            if (this.message.length > 0) {
+              Text(this.message)
+                .fontSize(13)
+                .fontColor('#0B0F14')
+                .margin({ top: 12 })
+            }
+            if (this.errorText.length > 0) {
+              Text(this.errorText)
+                .fontSize(13)
+                .fontColor('#B42318')
+                .margin({ top: 12 })
+            }
+            Text('保存后，首页、任务和地图都会改用所选数据源。测试连接只访问上面的地址。')
+              .fontSize(12)
+              .fontColor('#5B6573')
+              .margin({ top: 12 })
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 96 })

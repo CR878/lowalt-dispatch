@@ -3,16 +3,15 @@
  *
  * 主视觉：entry/src/main/resources/rawfile/visual/drone_hero.png
  *   显示区域宽约 387vp、高 220vp。建议透明底 PNG，至少 1161×660（按 3 倍）。
- *   无人机居中，四周留天空。文件放进来后会盖住下面的线框占位。
- *
  * 缩略图：entry/src/main/resources/rawfile/visual/drone_thumb.png
- *   显示为圆形，边长由 box 决定（首页和任务列表用 44vp）。
- *   建议 132×132 的正方形 PNG，无人机居中。
+ *   圆形，边长由 box 决定（首页和任务列表用 44vp）。建议 132×132。
+ *
+ * 仓库里这两张目前是 8×8 全透明占位，只为了让 $rawfile 在编译期找得到文件。
+ * 线框画在图片下面。透明图不会盖住线框；换成正式图后，不透明的部分会叠在线框上。
  */
 @Component
 export struct DroneHero {
   @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
-  @State photoReady: boolean = false;
 
   build() {
     Stack() {
@@ -23,21 +22,12 @@ export struct DroneHero {
           direction: GradientDirection.Bottom,
           colors: [['#CFE4FF', 0.0], ['#F4F9FF', 1.0]]
         })
-      if (this.bg3dEnabled && !this.photoReady) {
-        this.quad(148, 100, 36)
-      }
       if (this.bg3dEnabled) {
+        this.quad(148, 100, 36)
         Image($rawfile('visual/drone_hero.png'))
           .width('100%')
           .height('100%')
           .objectFit(ImageFit.Contain)
-          .opacity(this.photoReady ? 1 : 0)
-          .onComplete(() => {
-            this.photoReady = true;
-          })
-          .onError(() => {
-            this.photoReady = false;
-          })
       }
     }
     .width('100%')
@@ -115,7 +105,6 @@ export struct DroneHero {
 @Component
 export struct DroneThumb {
   @Prop box: number = 44;
-  @State photoReady: boolean = false;
 
   build() {
     Stack() {
@@ -123,21 +112,12 @@ export struct DroneThumb {
         .width(this.box)
         .height(this.box)
         .fill('#F3F6FA')
-      if (!this.photoReady) {
-        this.mini()
-      }
+      this.mini()
       Image($rawfile('visual/drone_thumb.png'))
         .width(this.box)
         .height(this.box)
         .borderRadius(this.box / 2)
-        .objectFit(ImageFit.Cover)
-        .opacity(this.photoReady ? 1 : 0)
-        .onComplete(() => {
-          this.photoReady = true;
-        })
-        .onError(() => {
-          this.photoReady = false;
-        })
+        .objectFit(ImageFit.Contain)
     }
     .width(this.box)
     .height(this.box)

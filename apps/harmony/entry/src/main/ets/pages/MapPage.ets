@@ -764,11 +764,11 @@ struct MapPage {
           .fontColor(inkSecondary)
           .margin({ top: 6 })
       } else {
+        Column() {
         Text(this.rehearsalStatus())
           .width('100%')
           .fontSize(typeBodySm)
           .fontColor(inkPrimary)
-          .margin({ top: 4 })
         Row({ space: 6 }) {
           Button(this.drillPlaying ? '暂停' : '播放')
             .layoutWeight(1)
@@ -824,6 +824,13 @@ struct MapPage {
           .onChange((value: number, _mode: SliderChangeMode) => {
             this.scrubDrill(value);
           })
+        }
+        .width('100%')
+        .padding(12)
+        .margin({ top: 8 })
+        .backgroundColor('#F3F6FA')
+        .borderRadius(18)
+        .alignItems(HorizontalAlign.Start)
 
         if (this.drillDetailOpen) {
           Scroll() {

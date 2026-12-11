@@ -274,11 +274,31 @@ struct TaskCreatePage {
     });
   }
 
+  @Builder
+  stepPill(index: number, label: string) {
+    Text(label)
+      .layoutWeight(1)
+      .height(36)
+      .textAlign(TextAlign.Center)
+      .fontSize(13)
+      .fontColor(this.step === index ? '#0B0F14' : '#5B6573')
+      .backgroundColor(this.step === index ? '#E6FF3B' : '#FFFFFF')
+      .border({ width: 1, color: this.step === index ? '#E6FF3B' : '#E7EBF1' })
+      .borderRadius(999)
+  }
+
   build() {
     Column() {
         TopBar({ title: '新建任务', showBack: true })
         Scroll() {
           Column() {
+            Row({ space: 8 }) {
+              this.stepPill(0, '1 任务单')
+              this.stepPill(1, '2 场景')
+              this.stepPill(2, '3 规划')
+            }
+            .width('100%')
+            .margin({ bottom: 12 })
             Column() {
               Text(this.step === 0 ? '第 1 步 · 任务单' : (this.step === 1 ? '第 2 步 · 场景 v0' : '第 3 步 · 规划'))
                 .fontSize(16)

@@ -12,7 +12,6 @@ import {
   inkPrimary,
   inkSecondary,
   radiusChip,
-  surfaceCard,
   touchMin,
   typeBodySm,
   typeCaption,
@@ -87,74 +86,93 @@ struct EnuSketchPage {
       .alignItems(VerticalAlign.Center)
 
       Text('示意画布，不是街道地图。')
-        .width('100%')
         .fontSize(typeCaption)
         .fontColor(inkSecondary)
-        .padding({ left: 16, right: 16, top: 4, bottom: 6 })
+        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+        .margin({ left: 16, bottom: 8 })
+        .backgroundColor('#FFFFFF')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(999)
 
-      Scroll() {
-        Row({ space: 6 }) {
-          this.layerButton('障碍', 'obstacles')
-          this.layerButton('禁飞区', 'zones')
-          this.layerButton('备降点', 'sites')
-          this.layerButton('航线', 'routes')
-          this.layerButton('标注', 'labels')
+      Stack({ alignContent: Alignment.Bottom }) {
+        Column() {
+          Scroll() {
+            Row({ space: 6 }) {
+              this.layerButton('障碍', 'obstacles')
+              this.layerButton('禁飞区', 'zones')
+              this.layerButton('备降点', 'sites')
+              this.layerButton('航线', 'routes')
+              this.layerButton('标注', 'labels')
+            }
+            .padding({ left: 12, right: 12 })
+          }
+          .width('100%')
+          .height(touchMin)
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+
+          Stack() {
+            EnuSketchCanvas({
+              showBasemap: false,
+              interactive: true,
+              basemapStyle: 'street',
+              overlayEpoch: this.overlayEpoch,
+              drillEpoch: this.drillEpoch,
+              zoomEpoch: this.zoomEpoch,
+              zoomOp: this.zoomOp,
+              focusEpoch: this.focusEpoch
+            })
+          }
+          .width('100%')
+          .layoutWeight(1)
+          .backgroundColor('#E7EEEA')
         }
-        .padding({ left: 12, right: 12 })
-      }
-      .width('100%')
-      .height(touchMin)
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
+        .width('100%')
+        .height('100%')
 
-      Stack() {
-        EnuSketchCanvas({
-          showBasemap: false,
-          interactive: true,
-          basemapStyle: 'street',
-          overlayEpoch: this.overlayEpoch,
-          drillEpoch: this.drillEpoch,
-          zoomEpoch: this.zoomEpoch,
-          zoomOp: this.zoomOp,
-          focusEpoch: this.focusEpoch
-        })
+        Column() {
+          if (this.detailText.length > 0) {
+            Text(this.detailText)
+              .width('100%')
+              .maxLines(4)
+              .fontSize(typeCaption)
+              .fontColor(inkSecondary)
+              .margin({ bottom: 8 })
+          }
+          Row({ space: 8 }) {
+            Button('缩小').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(-1); })
+            Button('放大').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(1); })
+            Button('全览').layoutWeight(1).height(touchMin).fontColor('#0B0F14').backgroundColor('#F3F6FA').borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(2); })
+          }
+          .width('100%')
+          if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
+            Button('确认选点并返回')
+              .width('100%')
+              .height(touchMin)
+              .margin({ top: 8 })
+              .fontColor('#0B0F14')
+              .backgroundColor(brandPrimary)
+              .borderRadius(999)
+              .stateStyles({
+                pressed: { .backgroundColor('#D3F11F') },
+                normal: { .backgroundColor('#E6FF3B') }
+              })
+              .onClick(() => {
+                MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
+                router.back();
+              })
+          }
+        }
+        .width('92%')
+        .padding(12)
+        .margin({ bottom: 12 })
+        .backgroundColor('#FFFFFF')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(24)
+        .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
       }
       .width('100%')
       .layoutWeight(1)
-      .backgroundColor('#E7EEEA')
-
-      if (this.detailText.length > 0) {
-        Text(this.detailText)
-          .width('100%')
-          .maxLines(4)
-          .fontSize(typeCaption)
-          .fontColor(inkSecondary)
-          .backgroundColor(surfaceCard)
-          .padding(10)
-      }
-
-      Row({ space: 8 }) {
-        Button('缩小').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(-1); })
-        Button('放大').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(1); })
-        Button('全览').height(touchMin).fontColor('#0B0F14').backgroundColor('#FFFFFF').border({ width: 1, color: '#E7EBF1' }).borderRadius(999).stateStyles({ pressed: { .opacity(0.72) }, normal: { .opacity(1) } }).onClick(() => { this.bumpZoom(2); })
-        if (this.pickTarget.length > 0 && MapFrameStore.hasPick) {
-          Button('确认选点并返回')
-            .height(touchMin)
-            .fontColor('#0B0F14')
-            .backgroundColor(brandPrimary)
-            .borderRadius(999)
-            .stateStyles({
-              pressed: { .backgroundColor('#D3F11F') },
-              normal: { .backgroundColor('#E6FF3B') }
-            })
-            .onClick(() => {
-              MapBridge.setPick(this.pickTarget, MapFrameStore.pickedX, MapFrameStore.pickedY);
-              router.back();
-            })
-        }
-      }
-      .width('100%')
-      .padding(12)
     }
     .width('100%')
     .height('100%')

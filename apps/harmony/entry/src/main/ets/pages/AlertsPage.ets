@@ -7,8 +7,6 @@ import { TopBar } from '../view/TopBar';
 struct AlertsPage {
   @State alerts: LocalAlert[] = [];
   @State refreshing: boolean = false;
-  /** rawfile/visual/empty_alerts.png，建议 480×360，透明底。没有文件时显示线框占位。 */
-  @State emptyArt: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -39,17 +37,11 @@ struct AlertsPage {
                 .fontSize(28)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#0B0F14')
+              // rawfile/visual/empty_alerts.png 目前是 8×8 透明占位，线框在图片下面。换成正式图后叠在上面。
               Image($rawfile('visual/empty_alerts.png'))
                 .width(160)
                 .height(120)
                 .objectFit(ImageFit.Contain)
-                .opacity(this.emptyArt ? 1 : 0)
-                .onComplete(() => {
-                  this.emptyArt = true;
-                })
-                .onError(() => {
-                  this.emptyArt = false;
-                })
             }
             .width(160)
             .height(120)
