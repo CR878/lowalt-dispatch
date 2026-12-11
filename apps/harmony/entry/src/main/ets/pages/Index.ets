@@ -4,7 +4,7 @@ import { Repository } from '../client/Repository';
 import { Health, Task } from '../model/types';
 import { showPosition } from '../model/show';
 import { BottomNav } from '../view/BottomNav';
-import { Drone3DBackground } from '../view/Drone3DBackground';
+import { DroneHero, DroneThumb } from '../view/DroneArt';
 import { LineIcon } from '../view/LineIcon';
 
 class TaskDetailParams {
@@ -20,27 +20,45 @@ struct HomeEntryTile {
   @Prop title: string = '';
   @Prop subtitle: string = '';
   @Prop url: string = '';
+  @Prop mark: string = 'map';
   @Prop topGap: number = 0;
 
   build() {
-    Column() {
-      Text(this.title)
-        .width('100%')
-        .fontSize(16)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0B0F14')
-      Text(this.subtitle)
-        .width('100%')
-        .fontSize(12)
+    Row() {
+      Column() {
+        LineIcon({ kind: this.mark, color: '#0B0F14', iconSize: 20 })
+      }
+      .width(40)
+      .height(40)
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .backgroundColor('#F3F6FA')
+      .borderRadius(20)
+      Column() {
+        Text(this.title)
+          .width('100%')
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#0B0F14')
+        Text(this.subtitle)
+          .width('100%')
+          .fontSize(12)
+          .fontColor('#5B6573')
+          .margin({ top: 4 })
+      }
+      .layoutWeight(1)
+      .margin({ left: 12 })
+      .alignItems(HorizontalAlign.Start)
+      Text('›')
+        .fontSize(18)
         .fontColor('#5B6573')
-        .margin({ top: 4 })
     }
     .width('100%')
     .height(88)
     .padding(14)
     .margin({ top: this.topGap })
-    .justifyContent(FlexAlign.Center)
-    .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.SpaceBetween)
+    .alignItems(VerticalAlign.Center)
     .backgroundColor('#FFFFFF')
     .border({ width: 1, color: '#E7EBF1' })
     .borderRadius(24)
@@ -58,12 +76,12 @@ struct HomeEntryTile {
 @Component
 struct Index {
   @StorageLink('sourceMode') sourceMode: string = 'mock';
-  @StorageLink('bg3dEnabled') bg3dEnabled: boolean = true;
   @StorageLink('alertCount') alertCount: number = 0;
   @State healthText: string = '检查中';
   @State statusNote: string = '';
   @State refreshing: boolean = false;
   @State tasks: Task[] = [];
+  @State taskCount: number = 0;
   private healthTimer: number = -1;
   private scroller: Scroller = new Scroller();
 
@@ -108,8 +126,10 @@ struct Index {
   private reloadTasks(): void {
     Repository.get().listTasks().then((tasks: Task[]) => {
       this.tasks = tasks;
+      this.taskCount = tasks.length;
     }).catch((_err: Object) => {
       this.tasks = [];
+      this.taskCount = 0;
     });
   }
 
@@ -123,35 +143,9 @@ struct Index {
   }
 
   @Builder
-  specCell(label: string, value: string) {
-    Column() {
-      Text(label)
-        .fontSize(12)
-        .fontColor('#5B6573')
-      Text(value)
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor('#0B0F14')
-        .margin({ top: 4 })
-        .maxLines(1)
-    }
-    .layoutWeight(1)
-    .alignItems(HorizontalAlign.Center)
-    .padding({ top: 12, bottom: 12 })
-  }
-
-  @Builder
   taskRow(task: Task) {
     Row() {
-      Column() {
-        LineIcon({ kind: 'task', color: '#0B0F14', iconSize: 18 })
-      }
-      .width(36)
-      .height(36)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Center)
-      .backgroundColor('#F3F6FA')
-      .borderRadius(16)
+      DroneThumb({ box: 44 })
       Column() {
         Text(task.task_id)
           .width('100%')
@@ -208,15 +202,16 @@ struct Index {
               .borderRadius(999)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
             Column() {
-              LineIcon({ kind: 'gear', color: '#0B0F14', iconSize: 18 })
+              LineIcon({ kind: 'gear', color: '#0B0F14', iconSize: 22 })
             }
-            .width(36)
-            .height(36)
+            .width(40)
+            .height(40)
             .margin({ left: 8 })
             .justifyContent(FlexAlign.Center)
             .alignItems(HorizontalAlign.Center)
-            .backgroundColor('#E7EBF1')
-            .borderRadius(18)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(20)
               .onClick(() => {
                 this.open('pages/SettingsPage');
               })
@@ -252,7 +247,7 @@ struct Index {
           }
 
           Stack() {
-            Drone3DBackground()
+            DroneHero()
           }
           .width('100%')
           .height(220)
@@ -261,11 +256,48 @@ struct Index {
           .clip(true)
 
           Row() {
-            this.specCell('任务', String(this.tasks.length))
+            Column() {
+              Text('任务')
+                .fontSize(12)
+                .fontColor('#5B6573')
+              Text(String(this.taskCount))
+                .fontSize(17)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+                .margin({ top: 4 })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+            .padding({ top: 12, bottom: 12 })
             Column().width(1).height(36).backgroundColor('#E7EBF1')
-            this.specCell('告警', String(this.alertCount))
+            Column() {
+              Text('告警')
+                .fontSize(12)
+                .fontColor('#5B6573')
+              Text(String(this.alertCount))
+                .fontSize(17)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+                .margin({ top: 4 })
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+            .padding({ top: 12, bottom: 12 })
             Column().width(1).height(36).backgroundColor('#E7EBF1')
-            this.specCell('状态', this.healthText)
+            Column() {
+              Text('状态')
+                .fontSize(12)
+                .fontColor('#5B6573')
+              Text(this.healthText)
+                .fontSize(17)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+                .margin({ top: 4 })
+                .maxLines(1)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+            .padding({ top: 12, bottom: 12 })
           }
           .width('100%')
           .margin({ top: 16 })
@@ -308,12 +340,12 @@ struct Index {
             .margin({ top: 8, bottom: 12 })
           Row({ space: 12 }) {
             Column() {
-              HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage' })
+              HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage', mark: 'map' })
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
             Column() {
-              HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage' })
+              HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage', mark: 'scene' })
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
@@ -323,6 +355,7 @@ struct Index {
             title: '告警',
             subtitle: String(this.alertCount) + ' 条',
             url: 'pages/AlertsPage',
+            mark: 'alert',
             topGap: 12
           })
 
@@ -343,7 +376,7 @@ struct Index {
             })
         }
         .width('100%')
-        .padding({ left: 20, right: 20, top: 16 })
+        .padding({ left: 20, right: 20, top: 16, bottom: 28 })
       }
       .layoutWeight(1)
       .scrollBar(BarState.Off)

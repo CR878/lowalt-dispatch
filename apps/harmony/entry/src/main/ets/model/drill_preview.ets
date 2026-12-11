@@ -94,11 +94,11 @@ export function rehearsalInstant(departure: string | null, seconds: number): str
 
 export function rehearsalClock(at: string | null): string {
   if (at === null || at.length === 0) {
-    return '待定起飞时刻';
+    return '未定';
   }
   const parsed = Date.parse(at);
   if (!Number.isFinite(parsed)) {
-    return '待定起飞时刻';
+    return '未定';
   }
   return new Date(parsed).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
 }

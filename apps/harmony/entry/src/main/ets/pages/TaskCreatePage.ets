@@ -285,7 +285,7 @@ struct TaskCreatePage {
                 .fontWeight(FontWeight.Medium)
               Text('只提交任务、快照和规划请求，不会下发飞控指令。')
                 .fontSize(12)
-                .fontColor('#5C4033')
+                .fontColor('#5B6573')
                 .margin({ top: 4, bottom: 12 })
               if (this.step === 0) {
                 this.taskForm()
@@ -312,7 +312,7 @@ struct TaskCreatePage {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .padding(16)
+          .padding({ left: 16, right: 16, top: 16, bottom: 32 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
@@ -400,6 +400,7 @@ struct TaskCreatePage {
       .margin({ top: 8 })
     Button(this.busy ? '提交中…' : '提交任务单')
       .width('100%')
+      .height(48)
       .margin({ top: 12 })
       .backgroundColor('#E6FF3B')
       .fontColor('#0B0F14')
@@ -461,6 +462,7 @@ struct TaskCreatePage {
     }
     Button(this.busy ? '提交中…' : '生成快照')
       .width('100%')
+      .height(48)
       .margin({ top: 12 })
       .backgroundColor('#E6FF3B')
       .fontColor('#0B0F14')
@@ -477,8 +479,9 @@ struct TaskCreatePage {
 
   @Builder
   planForm() {
-    Text('快照：' + this.snapshotId)
+    Text(this.snapshotId.length === 0 ? '还没有快照。' : '快照已生成，可以开始规划。')
       .fontSize(13)
+      .fontColor('#0B0F14')
     Field({ label: '规划方式（可留空）', text: $algorithm })
     Text('留空则由服务端用当前入口。真实接口不会因为这个名字切换规划器。')
       .fontSize(12)
@@ -486,6 +489,7 @@ struct TaskCreatePage {
       .margin({ top: 4 })
     Button(this.busy ? '规划中…' : '开始规划')
       .width('100%')
+      .height(48)
       .margin({ top: 12 })
       .backgroundColor('#E6FF3B')
       .fontColor('#0B0F14')

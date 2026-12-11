@@ -693,6 +693,19 @@ struct MapPage {
     }
   }
 
+  private departureLine(): string {
+    const profile = this.drillProfile;
+    if (profile === null) {
+      return '';
+    }
+    const depart = rehearsalClock(profile.departure_at);
+    const arrive = rehearsalClock(profile.arrival_at);
+    if (depart === '未定' && arrive === '未定') {
+      return '起飞和到达时刻都还没定';
+    }
+    return '起飞 ' + depart + ' · 到达 ' + arrive;
+  }
+
   private rehearsalStatus(): string {
     const profile = this.drillProfile;
     if (profile === null) {
@@ -827,8 +840,7 @@ struct MapPage {
                   .fontColor('#7A4E00')
                   .margin({ top: 2 })
               }
-              Text('起飞 ' + rehearsalClock(this.drillProfile.departure_at) + '  ·  预计到达 ' +
-                rehearsalClock(this.drillProfile.arrival_at))
+              Text(this.departureLine())
                 .width('100%')
                 .fontSize(typeCaption)
                 .fontColor(inkSecondary)

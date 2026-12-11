@@ -93,11 +93,11 @@ struct SettingsPage {
         Scroll() {
           Column() {
             Column() {
-              Text('3D 无人机背景动效')
+              Text('首页无人机画面')
                 .fontSize(16)
                 .fontWeight(FontWeight.Medium)
               Row() {
-                Text('开启 CR30 旋转与零件循环拆解背景')
+                Text('在浅色天空上显示无人机。关掉后只留天空。')
                   .fontSize(13)
                   .fontColor('#5B6573')
                   .layoutWeight(1)
@@ -261,7 +261,7 @@ struct SettingsPage {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
-          .padding(16)
+          .padding({ left: 16, right: 16, top: 16, bottom: 96 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)

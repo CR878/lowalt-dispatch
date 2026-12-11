@@ -200,10 +200,12 @@ struct TaskDetailPage {
         Text(this.task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真')
           .fontSize(13)
           .margin({ top: 4 })
-        Text(showText(this.task.provenance.uncertainty_note))
-          .fontSize(12)
-          .fontColor('#5B6573')
-          .margin({ top: 2 })
+        if (this.task.provenance.is_simulated) {
+          Text('仿真示例，不是实测。')
+            .fontSize(12)
+            .fontColor('#5B6573')
+            .margin({ top: 2 })
+        }
       }
     }
     .width('100%')
@@ -229,7 +231,7 @@ struct TaskDetailPage {
           .margin({ top: 6 })
       }
       if (this.snapshot !== null) {
-        Text(this.snapshot.snapshot_id)
+        Text('已记录')
           .fontSize(14)
           .margin({ top: 6 })
         Text('记录时间 ' + showWhen(this.snapshot.captured_at))

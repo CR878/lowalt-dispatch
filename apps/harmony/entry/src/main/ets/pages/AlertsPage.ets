@@ -7,6 +7,8 @@ import { TopBar } from '../view/TopBar';
 struct AlertsPage {
   @State alerts: LocalAlert[] = [];
   @State refreshing: boolean = false;
+  /** rawfile/visual/empty_alerts.png，建议 480×360，透明底。没有文件时显示线框占位。 */
+  @State emptyArt: boolean = false;
 
   aboutToAppear(): void {
     this.reload();
@@ -24,16 +26,51 @@ struct AlertsPage {
   build() {
     Column() {
         TopBar({ title: '告警', showBack: true })
+        if (this.alerts.length === 0) {
+          Column() {
+            Stack() {
+              Circle()
+                .width(72)
+                .height(72)
+                .fill('#FFFFFF')
+                .stroke('#E7EBF1')
+                .strokeWidth(1)
+              Text('!')
+                .fontSize(28)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+              Image($rawfile('visual/empty_alerts.png'))
+                .width(160)
+                .height(120)
+                .objectFit(ImageFit.Contain)
+                .opacity(this.emptyArt ? 1 : 0)
+                .onComplete(() => {
+                  this.emptyArt = true;
+                })
+                .onError(() => {
+                  this.emptyArt = false;
+                })
+            }
+            .width(160)
+            .height(120)
+            .clip(true)
+            Text('还没有告警。')
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#0B0F14')
+              .margin({ top: 16 })
+            Text('新的告警会出现在这里。')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ top: 6 })
+          }
+          .width('100%')
+          .layoutWeight(1)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+        } else {
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 10 }) {
-            if (this.alerts.length === 0) {
-              ListItem() {
-                Text('还没有告警。')
-                  .fontSize(14)
-                  .fontColor('#5B6573')
-                  .padding(12)
-              }
-            }
             ForEach(this.alerts, (alert: LocalAlert) => {
               ListItem() {
                 Column() {
@@ -65,13 +102,14 @@ struct AlertsPage {
           }
           .width('100%')
           .height('100%')
-          .padding(16)
+          .padding({ left: 16, right: 16, top: 16, bottom: 28 })
         }
         .layoutWeight(1)
         .onRefreshing(() => {
           this.refreshing = true;
           this.reload();
         })
+        }
       }
       .width('100%')
       .height('100%')
