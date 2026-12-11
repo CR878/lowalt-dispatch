@@ -38,24 +38,29 @@ struct TaskListPage {
     Stack() {
       PageBackdrop()
       Column() {
-        TopBar({ title: '任务列表', showBack: true })
+        TopBar({ title: '', showBack: true })
+        Column() {
+          Text('任务')
+            .width('100%')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#0B0F14')
+          Text(this.tasks.length === 0 ? '还没有任务单' : String(this.tasks.length) + ' 条任务单')
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 4 })
+          Text('任务单')
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 18 })
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 8, bottom: 8 })
+        .alignItems(HorizontalAlign.Start)
         Refresh({ refreshing: $$this.refreshing }) {
           List({ space: 12 }) {
-            ListItem() {
-              Column() {
-                Text('任务')
-                  .fontSize(28)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#0B0F14')
-                Text(this.tasks.length === 0 ? '还没有任务' : String(this.tasks.length) + ' 条')
-                  .fontSize(13)
-                  .fontColor('#5B6573')
-                  .margin({ top: 4 })
-              }
-              .width('100%')
-              .alignItems(HorizontalAlign.Start)
-              .margin({ bottom: 4 })
-            }
             if (this.errorText.length > 0) {
               ListItem() {
                 Text(this.errorText)
@@ -88,41 +93,63 @@ struct TaskListPage {
             }
             ForEach(this.tasks, (task: Task) => {
               ListItem() {
-                Row() {
-                  DroneThumb({ box: 52 })
-                  Column() {
-                    Text(task.task_id)
-                      .width('100%')
-                      .fontSize(16)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor('#0B0F14')
-                      .maxLines(1)
-                    Text('起点 ' + showPosition(task.origin))
-                      .width('100%')
-                      .fontSize(12)
+                Column() {
+                  Row() {
+                    DroneThumb({ box: 52 })
+                    Column() {
+                      Text(task.task_id)
+                        .width('100%')
+                        .fontSize(16)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor('#0B0F14')
+                        .maxLines(1)
+                      Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
+                        .fontSize(12)
+                        .fontColor('#0B0F14')
+                        .backgroundColor(task.provenance.is_simulated ? '#E6FF3B' : '#F3F6FA')
+                        .borderRadius(999)
+                        .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                        .margin({ top: 6 })
+                    }
+                    .layoutWeight(1)
+                    .margin({ left: 12 })
+                    .alignItems(HorizontalAlign.Start)
+                    Text('›')
+                      .fontSize(20)
                       .fontColor('#5B6573')
-                      .margin({ top: 4 })
-                      .maxLines(1)
-                    Text('终点 ' + showPosition(task.destination))
-                      .width('100%')
-                      .fontSize(12)
-                      .fontColor('#5B6573')
-                      .margin({ top: 2 })
-                      .maxLines(1)
-                    Text(task.provenance.is_simulated ? '任务单标记：仿真' : '任务单标记：非仿真（航线仍可能是仿真）')
-                      .fontSize(12)
-                      .fontColor('#0B0F14')
-                      .backgroundColor(task.provenance.is_simulated ? '#E6FF3B' : '#F3F6FA')
-                      .borderRadius(999)
-                      .padding({ left: 8, right: 8, top: 2, bottom: 2 })
-                      .margin({ top: 8 })
                   }
-                  .layoutWeight(1)
-                  .margin({ left: 12 })
-                  .alignItems(HorizontalAlign.Start)
-                  Text('›')
-                    .fontSize(20)
-                    .fontColor('#5B6573')
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
+                  Row() {
+                    Column() {
+                      Text('起点')
+                        .fontSize(12)
+                        .fontColor('#5B6573')
+                      Text(showPosition(task.origin))
+                        .fontSize(13)
+                        .fontColor('#0B0F14')
+                        .margin({ top: 2 })
+                        .maxLines(2)
+                    }
+                    .layoutWeight(1)
+                    .alignItems(HorizontalAlign.Start)
+                    Column() {
+                      Text('终点')
+                        .fontSize(12)
+                        .fontColor('#5B6573')
+                      Text(showPosition(task.destination))
+                        .fontSize(13)
+                        .fontColor('#0B0F14')
+                        .margin({ top: 2 })
+                        .maxLines(2)
+                    }
+                    .layoutWeight(1)
+                    .alignItems(HorizontalAlign.Start)
+                  }
+                  .width('100%')
+                  .margin({ top: 12 })
+                  .padding({ top: 12 })
+                  .border({ width: { top: 1 }, color: '#E7EBF1' })
                 }
                 .width('100%')
                 .padding(14)
@@ -130,7 +157,7 @@ struct TaskListPage {
                 .border({ width: 1, color: '#E7EBF1' })
                 .borderRadius(24)
                 .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
-                .alignItems(VerticalAlign.Center)
+                .alignItems(HorizontalAlign.Start)
                 .stateStyles({
                   pressed: { .opacity(0.72) },
                   normal: { .opacity(1) }
@@ -154,20 +181,24 @@ struct TaskListPage {
           this.reload();
         })
 
-        Button('新建任务')
-          .width('90%')
-          .height(44)
-          .margin({ bottom: 8 })
-          .backgroundColor('#E6FF3B')
-          .fontColor('#0B0F14')
-          .borderRadius(999)
-          .stateStyles({
-            pressed: { .backgroundColor('#D3F11F') },
-            normal: { .backgroundColor('#E6FF3B') }
-          })
-          .onClick(() => {
-            router.pushUrl({ url: 'pages/TaskCreatePage' });
-          })
+        Column() {
+          Button('新建任务')
+            .width('100%')
+            .height(52)
+            .backgroundColor('#E6FF3B')
+            .fontColor('#0B0F14')
+            .fontSize(16)
+            .borderRadius(999)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
+            .onClick(() => {
+              router.pushUrl({ url: 'pages/TaskCreatePage' });
+            })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
         BottomNav({ current: 'tasks' })
       }
       .width('100%')

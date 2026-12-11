@@ -292,9 +292,23 @@ struct TaskCreatePage {
     Stack() {
       PageBackdrop()
       Column() {
-        TopBar({ title: '新建任务', showBack: true })
+        TopBar({ title: '', showBack: true })
         Scroll() {
           Column() {
+            Text(this.step === 0 ? '任务单' : (this.step === 1 ? '场景' : '规划'))
+              .width('100%')
+              .fontSize(28)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#0B0F14')
+            Text('只提交任务、快照和规划请求，不会下发飞控指令。')
+              .width('100%')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ top: 6 })
+            Text(this.step === 0 ? '第 1 步' : (this.step === 1 ? '第 2 步' : '第 3 步'))
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ top: 16, bottom: 8 })
             Row({ space: 8 }) {
               this.stepPill(0, '1 任务单')
               this.stepPill(1, '2 场景')
@@ -303,13 +317,6 @@ struct TaskCreatePage {
             .width('100%')
             .margin({ bottom: 12 })
             Column() {
-              Text(this.step === 0 ? '第 1 步 · 任务单' : (this.step === 1 ? '第 2 步 · 场景 v0' : '第 3 步 · 规划'))
-                .fontSize(16)
-                .fontWeight(FontWeight.Medium)
-              Text('只提交任务、快照和规划请求，不会下发飞控指令。')
-                .fontSize(12)
-                .fontColor('#5B6573')
-                .margin({ top: 4, bottom: 12 })
               if (this.step === 0) {
                 this.taskForm()
               }

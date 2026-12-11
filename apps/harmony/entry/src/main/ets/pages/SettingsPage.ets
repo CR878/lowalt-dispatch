@@ -122,9 +122,19 @@ struct SettingsPage {
     Stack() {
       PageBackdrop()
       Column() {
-        TopBar({ title: '设置', showBack: true })
+        TopBar({ title: '', showBack: true })
         Scroll() {
           Column() {
+            Text('设置')
+              .width('100%')
+              .fontSize(28)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#0B0F14')
+            Text('画面、数据和连接')
+              .width('100%')
+              .fontSize(13)
+              .fontColor('#5B6573')
+              .margin({ top: 4, bottom: 16 })
             Column() {
               Row() {
                 DroneThumb({ box: 52 })
@@ -267,20 +277,6 @@ struct SettingsPage {
             .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
 
-            Button('保存')
-              .width('100%')
-              .height(52)
-              .margin({ top: 20 })
-              .backgroundColor('#E6FF3B')
-              .fontColor('#0B0F14')
-              .borderRadius(999)
-              .stateStyles({
-                pressed: { .backgroundColor('#D3F11F') },
-                normal: { .backgroundColor('#E6FF3B') }
-              })
-              .onClick(() => {
-                this.save();
-              })
             if (this.message.length > 0) {
               Text(this.message)
                 .fontSize(13)
@@ -299,10 +295,28 @@ struct SettingsPage {
               .margin({ top: 12 })
           }
           .width('100%')
-          .padding({ left: 16, right: 16, top: 16, bottom: 96 })
+          .padding({ left: 16, right: 16, top: 8, bottom: 16 })
           .alignItems(HorizontalAlign.Start)
         }
         .layoutWeight(1)
+        Column() {
+          Button('保存')
+            .width('100%')
+            .height(52)
+            .backgroundColor('#E6FF3B')
+            .fontColor('#0B0F14')
+            .fontSize(16)
+            .borderRadius(999)
+            .stateStyles({
+              pressed: { .backgroundColor('#D3F11F') },
+              normal: { .backgroundColor('#E6FF3B') }
+            })
+            .onClick(() => {
+              this.save();
+            })
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
       BottomNav({ current: 'settings' })
     }
     .width('100%')

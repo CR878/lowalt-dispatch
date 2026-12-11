@@ -67,7 +67,7 @@ struct EnuSketchPage {
 
   build() {
     Column() {
-      Row() {
+      Column() {
         Text('返回')
           .fontSize(16)
           .fontColor(inkPrimary)
@@ -76,45 +76,22 @@ struct EnuSketchPage {
             router.back();
           })
         Text('示意')
-          .fontSize(typeTitle)
+          .width('100%')
+          .fontSize(28)
+          .fontWeight(FontWeight.Bold)
           .fontColor(inkPrimary)
-          .margin({ left: 12 })
-          .layoutWeight(1)
+        Text('示意画布，不是街道地图。')
+          .width('100%')
+          .fontSize(13)
+          .fontColor(inkSecondary)
+          .margin({ top: 4, bottom: 8 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16 })
-      .alignItems(VerticalAlign.Center)
-
-      Text('示意画布，不是街道地图。')
-        .fontSize(typeCaption)
-        .fontColor(inkSecondary)
-        .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-        .margin({ left: 16, bottom: 8 })
-        .backgroundColor('#FFFFFF')
-        .border({ width: 1, color: '#E7EBF1' })
-        .borderRadius(999)
+      .padding({ left: 20, right: 20, top: 8 })
+      .alignItems(HorizontalAlign.Start)
 
       Stack({ alignContent: Alignment.Bottom }) {
         Column() {
-          Scroll() {
-            Row({ space: 6 }) {
-              this.layerButton('障碍', 'obstacles')
-              this.layerButton('禁飞区', 'zones')
-              this.layerButton('备降点', 'sites')
-              this.layerButton('航线', 'routes')
-              this.layerButton('标注', 'labels')
-            }
-            .padding({ left: 8, right: 8 })
-          }
-          .width('92%')
-          .height(touchMin + 8)
-          .margin({ top: 8, bottom: 8 })
-          .padding({ top: 4, bottom: 4 })
-          .backgroundColor('#FFFFFF')
-          .borderRadius(999)
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
-
           Stack() {
             EnuSketchCanvas({
               showBasemap: false,
@@ -136,6 +113,29 @@ struct EnuSketchPage {
         .alignItems(HorizontalAlign.Center)
 
         Column() {
+          Text('图层')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+          Scroll() {
+            Row({ space: 6 }) {
+              this.layerButton('障碍', 'obstacles')
+              this.layerButton('禁飞区', 'zones')
+              this.layerButton('备降点', 'sites')
+              this.layerButton('航线', 'routes')
+              this.layerButton('标注', 'labels')
+            }
+          }
+          .width('100%')
+          .height(touchMin)
+          .margin({ top: 6 })
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          Text('视图')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+            .margin({ top: 10 })
           if (this.detailText.length > 0) {
             Text(this.detailText)
               .width('100%')
@@ -175,6 +175,7 @@ struct EnuSketchPage {
         .border({ width: 1, color: '#E7EBF1' })
         .borderRadius(24)
         .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+        .alignItems(HorizontalAlign.Start)
       }
       .width('100%')
       .layoutWeight(1)

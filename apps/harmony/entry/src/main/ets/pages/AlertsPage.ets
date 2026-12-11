@@ -33,9 +33,25 @@ struct AlertsPage {
     Stack() {
       PageBackdrop()
       Column() {
-        TopBar({ title: '告警', showBack: true })
+        TopBar({ title: '', showBack: true })
+        Column() {
+          Text('告警')
+            .width('100%')
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#0B0F14')
+          Text(this.alerts.length === 0 ? '当前没有告警' : String(this.alerts.length) + ' 条记录')
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 4 })
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 8, bottom: 12 })
+        .alignItems(HorizontalAlign.Start)
         if (this.alerts.length === 0) {
           Column() {
+            Column() {
             Stack() {
               if (this.standIn) {
                 Circle()
@@ -73,6 +89,14 @@ struct AlertsPage {
               .fontSize(13)
               .fontColor('#5B6573')
               .margin({ top: 6 })
+            }
+            .width('86%')
+            .padding(20)
+            .backgroundColor('#FFFFFF')
+            .border({ width: 1, color: '#E7EBF1' })
+            .borderRadius(24)
+            .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+            .alignItems(HorizontalAlign.Center)
           }
           .width('100%')
           .layoutWeight(1)
@@ -80,24 +104,40 @@ struct AlertsPage {
           .alignItems(HorizontalAlign.Center)
         } else {
         Refresh({ refreshing: $$this.refreshing }) {
-          List({ space: 10 }) {
+          List({ space: 12 }) {
+            ListItem() {
+              Text('记录')
+                .width('100%')
+                .fontSize(13)
+                .fontColor('#5B6573')
+            }
             ForEach(this.alerts, (alert: LocalAlert) => {
               ListItem() {
                 Column() {
-                  Text(alert.title)
-                    .fontSize(16)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(alert.kind === 'plan_not_found' || alert.kind === 'snapshot_stale' ? '#B54708' : '#B42318')
-                  Text(showWhen(alert.at))
-                    .fontSize(12)
-                    .fontColor('#5B6573')
-                    .margin({ top: 4 })
+                  Row() {
+                    Text(alert.title)
+                      .layoutWeight(1)
+                      .fontSize(16)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(alert.kind === 'plan_not_found' || alert.kind === 'snapshot_stale' ? '#B54708' : '#B42318')
+                    Text(showWhen(alert.at))
+                      .fontSize(12)
+                      .fontColor('#5B6573')
+                      .margin({ left: 8 })
+                  }
+                  .width('100%')
+                  .alignItems(VerticalAlign.Center)
                   Text(alert.scope)
+                    .width('100%')
                     .fontSize(12)
                     .fontColor('#5B6573')
-                    .margin({ top: 2 })
+                    .margin({ top: 12 })
+                    .padding({ top: 12 })
+                    .border({ width: { top: 1 }, color: '#E7EBF1' })
                   Text(alert.detail)
-                    .fontSize(13)
+                    .width('100%')
+                    .fontSize(14)
+                    .fontColor('#0B0F14')
                     .margin({ top: 6 })
                 }
                 .width('100%')

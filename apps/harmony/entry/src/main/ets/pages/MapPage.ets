@@ -746,9 +746,11 @@ struct MapPage {
         Text(this.drillDetailOpen ? '收起' : '详情')
           .fontSize(typeCaption)
           .fontColor(inkPrimary)
-          .height(touchMin)
-          .constraintSize({ minWidth: touchMin })
+          .height(32)
+          .padding({ left: 12, right: 12 })
           .textAlign(TextAlign.Center)
+          .backgroundColor('#F3F6FA')
+          .borderRadius(999)
           .margin({ left: 4 })
           .onClick(() => {
             this.drillDetailOpen = !this.drillDetailOpen;
@@ -1092,33 +1094,37 @@ struct MapPage {
             .backgroundColor('#E6FFF0F0')
             .padding({ left: 16, right: 16, top: 4, bottom: 4 })
         }
-        Text(this.summary)
-          .fontSize(typeCaption)
-          .fontColor(inkSecondary)
-          .backgroundColor('#FFFFFF')
-          .borderRadius(999)
-          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-          .margin({ left: 16, top: 4 })
-          .maxLines(1)
-        Scroll() {
-          Row({ space: 6 }) {
-            this.layerButton('障碍', 'obstacles')
-            this.layerButton('禁飞区', 'zones')
-            this.layerButton('备降点', 'sites')
-            this.layerButton('航线', 'routes')
-            this.layerButton('标注', 'labels')
+        Column() {
+          Text('图层')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+          Text(this.summary)
+            .width('100%')
+            .fontSize(typeCaption)
+            .fontColor(inkPrimary)
+            .margin({ top: 4 })
+            .maxLines(1)
+          Scroll() {
+            Row({ space: 6 }) {
+              this.layerButton('障碍', 'obstacles')
+              this.layerButton('禁飞区', 'zones')
+              this.layerButton('备降点', 'sites')
+              this.layerButton('航线', 'routes')
+              this.layerButton('标注', 'labels')
+            }
           }
-          .padding({ left: 8, right: 8 })
-        }
-        .width('92%')
-        .height(touchMin + 8)
-        .margin({ left: 16, top: 8 })
-        .padding({ top: 4, bottom: 4 })
-        .backgroundColor('#FFFFFF')
-        .borderRadius(999)
-        .scrollable(ScrollDirection.Horizontal)
-        .scrollBar(BarState.Off)
+          .width('100%')
+          .height(touchMin)
+          .margin({ top: 8 })
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
         if ((this.sceneDoc !== null && this.sceneDoc.landing_sites.length > 0) || this.routes.length > 0) {
+          Text('航线与备降')
+            .width('100%')
+            .fontSize(13)
+            .fontColor(inkSecondary)
+            .margin({ top: 10 })
           Scroll() {
             Row({ space: 6 }) {
               if (this.sceneDoc !== null) {
@@ -1159,13 +1165,23 @@ struct MapPage {
                   })
               }, (route: RouteRecord) => route.route_id)
             }
-            .padding({ left: 12, right: 12 })
+            .padding({ left: 0, right: 0 })
           }
           .width('100%')
           .height(touchMin)
+          .margin({ top: 6 })
           .scrollable(ScrollDirection.Horizontal)
           .scrollBar(BarState.Off)
         }
+        }
+        .width('92%')
+        .padding(12)
+        .margin({ left: 16, top: 8 })
+        .backgroundColor('#FFFFFF')
+        .border({ width: 1, color: hairline })
+        .borderRadius(24)
+        .shadow({ radius: 16, color: '#120B0F14', offsetX: 0, offsetY: 6 })
+        .alignItems(HorizontalAlign.Start)
 
         Row() {
           Blank()
