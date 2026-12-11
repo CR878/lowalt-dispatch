@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { intakeIdFromTraces, parseIntakeCard, toolSummary } from './.generated/model/assistant_activity.ts';
 import {
   parseAssistantHealth,
   parseAssistantNdjson,
@@ -9,7 +10,7 @@ import {
   parsePlaceSearch,
   readRouteInsight,
 } from './.generated/model/assistant_parse.ts';
-import type { AssistantPacket, AssistantResult } from './.generated/model/assistant_types.ts';
+import type { AssistantPacket, AssistantResult, ToolTrace } from './.generated/model/assistant_types.ts';
 import { collectBounds, polygonContains, routeDistance, zoneAt } from './.generated/model/map_math.ts';
 import { unwrapPayload } from './.generated/model/json_read.ts';
 import { createDemoContext, DemoTerrainModel } from './.generated/model/assistant_context.ts';
@@ -267,6 +268,84 @@ function main(): void {
   assert(secondTerrain.revision === 2 && secondTerrain.maxDelta > 0, 'demo terrain revision and delta');
   assert(createDemoContext([], secondTerrain).terrain?.revision === 2, 'assistant carries explicit demo terrain');
   assert(createDemoContext([], secondTerrain).telemetry_mode === 'demo', 'demo telemetry is not live');
+
+  const placeTrace: ToolTrace = {
+    id: 'place-1',
+    name: 'resolve_real_place',
+    status: 'completed',
+    elapsed_ms: 12,
+    source: '地点检索',
+    arguments: {},
+    result: { status: 'ok', name: '江西农业大学', point: [115.84, 28.76] },
+  };
+  const placeSummary = toolSummary(placeTrace);
+  assert(placeSummary.indexOf('江西农业大学') >= 0 && placeSummary.indexOf('115.840000') >= 0,
+    'place tool summary keeps the returned coordinate');
+  const gapTrace: ToolTrace = {
+    id: 'gap-1',
+    name: 'get_weather_forecast',
+    status: 'completed',
+    elapsed_ms: 4,
+    source: '预报',
+    arguments: {},
+    result: { status: 'unavailable', reason: '预报窗口外，没有补造风速。' },
+  };
+  const gapSummary = toolSummary(gapTrace);
+  assert(gapSummary === '预报窗口外，没有补造风速。', 'tool gap uses the server reason');
+  assert(gapSummary.indexOf('unavailable') < 0, 'tool summary hides the raw status');
+  const pendingIntake = parseIntakeCard({
+    intake_id: 'intake-1',
+    origin: { name: '江西农业大学' },
+    destination: { name: '南昌航空大学' },
+    real_route: {
+      status: 'pending',
+      frame: 'WGS84',
+      route_id: 'route-1',
+      length_m: null,
+      waypoints: [],
+      note: '真实航线后台计算中',
+      airspace_check: { verdict_label: '后台计算中', passed_known_snapshot: null },
+    },
+    weather: { status: 'ok' },
+  } as ESObject);
+  assert(pendingIntake !== null && pendingIntake.pending && pendingIntake.steps.length === 0,
+    'intake without planning_progress does not invent stages');
+  assert(pendingIntake !== null && pendingIntake.routeStatusLabel === '后台计算中', 'pending route stays pending');
+  assert(pendingIntake !== null && pendingIntake.lengthKm === '' && pendingIntake.waypoints.length === 0,
+    'pending intake does not invent length or a map line');
+  const progressed = parseIntakeCard({
+    intake_id: 'intake-2',
+    origin: { name: '甲' },
+    destination: { name: '乙' },
+    planning_progress: [
+      { key: 'airspace', status: 'completed', detail: '已绑定本次快照。' },
+      { key: 'weather', status: 'unavailable', detail: '沿线天气没有完整记录。' },
+    ],
+    real_route: {
+      status: 'ok',
+      frame: 'WGS84',
+      route_id: 'route-2',
+      length_m: 3200,
+      waypoints: [{ lng: 115.8, lat: 28.6 }, { lng: 115.9, lat: 28.7 }],
+      airspace_check: { verdict_label: '已知区域未冲突', passed_known_snapshot: true },
+    },
+  } as ESObject);
+  assert(progressed !== null && progressed.chips.length === 6 && progressed.completedCount === 1,
+    'saved planning stages render without filling the missing ones as done');
+  assert(progressed !== null && progressed.chips[4].stateLabel === '数据不完整', 'incomplete weather is not a success');
+  assert(progressed !== null && progressed.lengthKm === '3.20' && progressed.waypoints.length === 2,
+    'route outcome uses the saved length and coordinates');
+  assert(progressed !== null && progressed.verdict === '已知区域未冲突', 'airspace verdict comes from the intake');
+  const traces: ToolTrace[] = [placeTrace, {
+    id: 'intake-tool',
+    name: 'create_task_intake',
+    status: 'completed',
+    elapsed_ms: 20,
+    source: '工单',
+    arguments: {},
+    result: { intake_id: 'intake-9', status: 'created' },
+  }];
+  assert(intakeIdFromTraces(traces) === 'intake-9', 'intake id comes from the create tool');
 
   console.log('assistant and map tests passed');
 }

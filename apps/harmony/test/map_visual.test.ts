@@ -89,7 +89,9 @@ assert(index.includes('街道与卫星'), 'home map entry uses plain copy');
 assert(index.includes('仿真演示'), 'home keeps the single demo label');
 assert(index.includes('pages/MapPage'), 'map entry opens the scene map');
 assert(index.includes('pages/ShenzhenPage'), 'shenzhen entry opens its page');
-assert(!index.includes("url: 'pages/AgentPage'"), 'home does not open a non-working assistant');
+assert(index.includes("url: 'pages/AgentPage'"), 'home opens the dispatch assistant');
+assert(index.includes('调度助手'), 'home names the dispatch assistant');
+assert(index.includes("art: 'agent'"), 'assistant entry uses the home card');
 assert(!index.includes('不可用'), 'home has no unavailable badge');
 assert(!index.includes('FlySafe'), 'home drops the flysafe entry');
 assert(!index.includes('一期 · 鸿蒙'), 'home drops the phase badge');
@@ -102,6 +104,10 @@ assert(detail.includes('#E7EBF1'), '在地图看 uses the hairline card border')
 
 const agent = text('pages/AgentPage.ets');
 assert(agent.includes("url: 'pages/MapPage'"), 'assistant preview still opens MapPage');
+assert(agent.includes('工具执行记录'), 'assistant shows tool activity');
+assert(agent.includes('航线规划过程'), 'assistant shows planning progress when an intake returns');
+assert(agent.includes('没有保存阶段记录'), 'missing planning stages stay explicit');
+assert(!agent.includes('JSON.stringify({ arguments'), 'assistant does not dump raw tool JSON');
 assert(!agent.includes('dispatch_enabled=false'), 'assistant does not show the dispatch field name');
 assert(!agent.includes('助手服务未连接'), 'assistant does not show a failed-connection banner');
 assert(!agent.includes('助手没连上'), 'assistant does not keep the offline failure sentence');

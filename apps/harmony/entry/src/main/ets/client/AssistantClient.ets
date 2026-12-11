@@ -59,6 +59,12 @@ export class AssistantClient {
     return readRouteInsight(this.body(text));
   }
 
+  /** 只读工单。规划阶段只在响应里真有 planning_progress 时由页面展示。 */
+  async getIntake(intakeId: string): Promise<JsonValue> {
+    const text = await this.send('GET', '/api/assistant/intakes/' + encodeURIComponent(intakeId), null);
+    return this.body(text);
+  }
+
   turn(request: TurnRequest, onPacket: (packet: AssistantPacket) => void): Promise<AssistantResult> {
     return this.streamTurn(request, onPacket);
   }
