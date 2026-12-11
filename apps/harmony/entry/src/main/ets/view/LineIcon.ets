@@ -90,13 +90,15 @@ export struct LineIcon {
   }
 
   private traceGear(ctx: CanvasRenderingContext2D, size: number): void {
-    const cx = size * 0.5;
-    const cy = size * 0.5;
-    ctx.arc(cx, cy, size * 0.22, 0, Math.PI * 2);
-    for (let i = 0; i < 8; i++) {
-      const angle = i * Math.PI / 4;
-      ctx.moveTo(cx + Math.cos(angle) * size * 0.30, cy + Math.sin(angle) * size * 0.30);
-      ctx.lineTo(cx + Math.cos(angle) * size * 0.46, cy + Math.sin(angle) * size * 0.46);
+    const ys: number[] = [0.28, 0.50, 0.72];
+    const xs: number[] = [0.34, 0.68, 0.50];
+    for (let i = 0; i < 3; i++) {
+      const y = size * ys[i];
+      ctx.moveTo(size * 0.18, y);
+      ctx.lineTo(size * 0.82, y);
+      const knob = size * xs[i];
+      ctx.moveTo(knob + size * 0.09, y);
+      ctx.arc(knob, y, size * 0.09, 0, Math.PI * 2);
     }
   }
 }

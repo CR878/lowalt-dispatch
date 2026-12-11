@@ -27,58 +27,52 @@ struct HomeEntryTile {
   @Prop topGap: number = 0;
 
   build() {
-    Row() {
+    Column() {
       if (this.art === 'map') {
         Image($rawfile('visual/map_entry.jpg'))
-          .width(64)
-          .height(64)
+          .width('100%')
+          .height(132)
           .borderRadius(16)
           .objectFit(ImageFit.Cover)
       } else if (this.art === 'shenzhen') {
         Image($rawfile('visual/shenzhen_entry.jpg'))
-          .width(64)
-          .height(64)
+          .width('100%')
+          .height(132)
           .borderRadius(16)
           .objectFit(ImageFit.Cover)
-      } else if (this.art !== 'alerts') {
-        Column() {
-          LineIcon({ kind: this.mark, color: '#0B0F14', iconSize: 20 })
-        }
-        .width(40)
-        .height(40)
-        .justifyContent(FlexAlign.Center)
-        .alignItems(HorizontalAlign.Center)
-        .backgroundColor('#F3F6FA')
-        .borderRadius(20)
-      }
-      Column() {
-        Text(this.title)
-          .width('100%')
-          .fontSize(16)
-          .fontWeight(FontWeight.Medium)
-          .fontColor('#0B0F14')
-        Text(this.subtitle)
-          .width('100%')
-          .fontSize(12)
-          .fontColor('#5B6573')
-          .margin({ top: 4 })
-      }
-      .layoutWeight(1)
-      .margin({ left: 12 })
-      .alignItems(HorizontalAlign.Start)
-      if (this.art === 'alerts') {
+      } else if (this.art === 'alerts') {
         Image($rawfile('visual/alerts_entry.jpg'))
-          .width(56)
-          .height(56)
-          .margin({ right: 8 })
+          .width('100%')
+          .height(132)
+          .borderRadius(16)
           .objectFit(ImageFit.Contain)
+          .backgroundColor('#FFFFFF')
       }
-      Text('›')
-        .fontSize(18)
-        .fontColor('#5B6573')
+      Row() {
+        Column() {
+          Text(this.title)
+            .width('100%')
+            .fontSize(17)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#0B0F14')
+          Text(this.subtitle)
+            .width('100%')
+            .fontSize(13)
+            .fontColor('#5B6573')
+            .margin({ top: 4 })
+        }
+        .layoutWeight(1)
+        .alignItems(HorizontalAlign.Start)
+        Text('›')
+          .fontSize(18)
+          .fontColor('#5B6573')
+          .margin({ left: 8 })
+      }
+      .width('100%')
+      .margin({ top: 12 })
+      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
-    .height(this.art.length > 0 ? 100 : 88)
     .padding(14)
     .margin({ top: this.topGap })
     .justifyContent(FlexAlign.SpaceBetween)
@@ -364,27 +358,18 @@ struct Index {
             .fontWeight(FontWeight.Medium)
             .fontColor('#0B0F14')
             .margin({ top: 8, bottom: 12 })
-          Row({ space: 12 }) {
-            Column() {
-              HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage', mark: 'map', art: 'map' })
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
-            Column() {
-              HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage', mark: 'scene', art: 'shenzhen' })
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
+          Column({ space: 12 }) {
+            HomeEntryTile({ title: '地图', subtitle: '街道与卫星', url: 'pages/MapPage', mark: 'map', art: 'map' })
+            HomeEntryTile({ title: '深圳湾三维', subtitle: '湾区场景', url: 'pages/ShenzhenPage', mark: 'scene', art: 'shenzhen' })
+            HomeEntryTile({
+              title: '告警',
+              subtitle: String(this.alertCount) + ' 条',
+              url: 'pages/AlertsPage',
+              mark: 'alert',
+              art: 'alerts'
+            })
           }
           .width('100%')
-          HomeEntryTile({
-            title: '告警',
-            subtitle: String(this.alertCount) + ' 条',
-            url: 'pages/AlertsPage',
-            mark: 'alert',
-            art: 'alerts',
-            topGap: 12
-          })
 
           Button('新建任务')
             .width('100%')

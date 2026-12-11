@@ -117,20 +117,15 @@ struct EnuSketchPage {
             .width('100%')
             .fontSize(13)
             .fontColor(inkSecondary)
-          Scroll() {
-            Row({ space: 6 }) {
-              this.layerButton('障碍', 'obstacles')
-              this.layerButton('禁飞区', 'zones')
-              this.layerButton('备降点', 'sites')
-              this.layerButton('航线', 'routes')
-              this.layerButton('标注', 'labels')
-            }
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+            this.layerButton('障碍', 'obstacles')
+            this.layerButton('禁飞区', 'zones')
+            this.layerButton('备降点', 'sites')
+            this.layerButton('航线', 'routes')
+            this.layerButton('标注', 'labels')
           }
           .width('100%')
-          .height(touchMin)
           .margin({ top: 6 })
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
           Text('视图')
             .width('100%')
             .fontSize(13)
@@ -188,7 +183,9 @@ struct EnuSketchPage {
   @Builder
   layerButton(title: string, key: string) {
     Button(title)
-      .height(touchMin)
+      .height(36)
+      .padding({ left: 12, right: 12 })
+      .margin({ right: 6, bottom: 6 })
       .fontSize(typeBodySm)
       .borderRadius(radiusChip)
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkPrimary)

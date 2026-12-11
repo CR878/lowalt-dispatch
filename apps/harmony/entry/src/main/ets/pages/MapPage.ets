@@ -955,7 +955,9 @@ struct MapPage {
   @Builder
   layerButton(title: string, key: string) {
     Button(title)
-      .height(touchMin)
+      .height(36)
+      .padding({ left: 12, right: 12 })
+      .margin({ right: 6, bottom: 6 })
       .fontSize(typeCaption)
       .borderRadius(radiusChip)
       .fontColor(this.layerOn(key) ? '#FFFFFF' : inkSecondary)
@@ -1105,20 +1107,15 @@ struct MapPage {
             .fontColor(inkPrimary)
             .margin({ top: 4 })
             .maxLines(1)
-          Scroll() {
-            Row({ space: 6 }) {
-              this.layerButton('障碍', 'obstacles')
-              this.layerButton('禁飞区', 'zones')
-              this.layerButton('备降点', 'sites')
-              this.layerButton('航线', 'routes')
-              this.layerButton('标注', 'labels')
-            }
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+            this.layerButton('障碍', 'obstacles')
+            this.layerButton('禁飞区', 'zones')
+            this.layerButton('备降点', 'sites')
+            this.layerButton('航线', 'routes')
+            this.layerButton('标注', 'labels')
           }
           .width('100%')
-          .height(touchMin)
           .margin({ top: 8 })
-          .scrollable(ScrollDirection.Horizontal)
-          .scrollBar(BarState.Off)
         if ((this.sceneDoc !== null && this.sceneDoc.landing_sites.length > 0) || this.routes.length > 0) {
           Text('航线与备降')
             .width('100%')

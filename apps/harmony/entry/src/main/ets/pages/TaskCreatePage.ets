@@ -44,6 +44,31 @@ struct Field {
 }
 
 @Component
+struct FormCard {
+  @Prop title: string = '';
+  @BuilderParam content: () => void;
+
+  build() {
+    Column() {
+      Text(this.title)
+        .width('100%')
+        .fontSize(15)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#0B0F14')
+      this.content()
+    }
+    .width('100%')
+    .padding(14)
+    .margin({ top: 12 })
+    .backgroundColor('#FFFFFF')
+    .border({ width: 1, color: '#E7EBF1' })
+    .borderRadius(24)
+    .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
+@Component
 struct CheckRow {
   @Prop itemId: string = '';
   @Prop label: string = '';
@@ -305,41 +330,47 @@ struct TaskCreatePage {
               .fontSize(13)
               .fontColor('#5B6573')
               .margin({ top: 6 })
-            Text(this.step === 0 ? '第 1 步' : (this.step === 1 ? '第 2 步' : '第 3 步'))
-              .fontSize(13)
-              .fontColor('#5B6573')
-              .margin({ top: 16, bottom: 8 })
-            Row({ space: 8 }) {
-              this.stepPill(0, '1 任务单')
-              this.stepPill(1, '2 场景')
-              this.stepPill(2, '3 规划')
-            }
-            .width('100%')
-            .margin({ bottom: 12 })
             Column() {
-              if (this.step === 0) {
-                this.taskForm()
+              Text('步骤')
+                .width('100%')
+                .fontSize(15)
+                .fontWeight(FontWeight.Medium)
+                .fontColor('#0B0F14')
+              Text(this.step === 0 ? '第 1 步' : (this.step === 1 ? '第 2 步' : '第 3 步'))
+                .width('100%')
+                .fontSize(13)
+                .fontColor('#5B6573')
+                .margin({ top: 4, bottom: 10 })
+              Row({ space: 8 }) {
+                this.stepPill(0, '1 任务单')
+                this.stepPill(1, '2 场景')
+                this.stepPill(2, '3 规划')
               }
-              if (this.step === 1) {
-                this.sceneForm()
-              }
-              if (this.step === 2) {
-                this.planForm()
-              }
-              if (this.errorText.length > 0) {
-                Text(this.errorText)
-                  .fontSize(13)
-                  .fontColor('#B42318')
-                  .margin({ top: 12 })
-              }
+              .width('100%')
             }
             .width('100%')
             .padding(14)
+            .margin({ top: 16 })
             .backgroundColor('#FFFFFF')
             .border({ width: 1, color: '#E7EBF1' })
             .borderRadius(24)
             .shadow({ radius: 28, color: '#120B0F14', offsetX: 0, offsetY: 10 })
             .alignItems(HorizontalAlign.Start)
+            if (this.step === 0) {
+              this.taskForm()
+            }
+            if (this.step === 1) {
+              this.sceneForm()
+            }
+            if (this.step === 2) {
+              this.planForm()
+            }
+            if (this.errorText.length > 0) {
+              Text(this.errorText)
+                .fontSize(13)
+                .fontColor('#B42318')
+                .margin({ top: 12 })
+            }
           }
           .width('100%')
           .padding({ left: 16, right: 16, top: 16, bottom: 32 })
@@ -356,112 +387,124 @@ struct TaskCreatePage {
 
   @Builder
   taskForm() {
-    Field({ label: '任务编号', text: $taskId })
-    Button('生成任务编号')
-      .width('100%')
-      .height(36)
-      .margin({ top: 6 })
-      .backgroundColor('#FFFFFF')
-      .fontColor('#0B0F14')
-      .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
-      .stateStyles({
-        pressed: { .opacity(0.72) },
-        normal: { .opacity(1) }
-      })
-      .onClick(() => {
-        this.suggestTaskId();
-      })
-    Field({ label: '起点向东（米）', text: $originX })
-    Field({ label: '起点向北（米）', text: $originY })
-    Button('在地图上选择起点')
-      .width('100%')
-      .height(38)
-      .margin({ top: 6 })
-      .backgroundColor('#FFFFFF')
-      .fontColor('#0B0F14')
-      .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
-      .stateStyles({
-        pressed: { .opacity(0.72) },
-        normal: { .opacity(1) }
-      })
-      .onClick(() => {
-        this.pickPoint('origin');
-      })
-    Field({ label: '起点高度（米）', text: $originAlt })
-    Field({ label: '终点向东（米）', text: $destX })
-    Field({ label: '终点向北（米）', text: $destY })
-    Button('在地图上选择终点')
-      .width('100%')
-      .height(38)
-      .margin({ top: 6 })
-      .backgroundColor('#FFFFFF')
-      .fontColor('#0B0F14')
-      .border({ width: 1, color: '#E7EBF1' })
-      .borderRadius(999)
-      .stateStyles({
-        pressed: { .opacity(0.72) },
-        normal: { .opacity(1) }
-      })
-      .onClick(() => {
-        this.pickPoint('destination');
-      })
-    Field({ label: '终点高度（米）', text: $destAlt })
-    Field({ label: '载荷（千克）', text: $payload })
-    Field({ label: '机型', text: $vehicleType, hint: '未指定' })
-    Field({ label: '初始能量（瓦时）', text: $initialEnergy })
-    Field({ label: '保留能量（瓦时）', text: $reserveEnergy })
-    Field({ label: '时限（秒，可留空）', text: $timeLimit })
-    Row() {
-      Checkbox()
-        .select(this.simulated)
-        .selectedColor('#E6FF3B')
-        .unselectedColor('#E7EBF1')
-        .mark({ strokeColor: '#0B0F14', strokeWidth: 2 })
-        .onChange((on: boolean) => {
-          this.simulated = on;
+    FormCard({ title: '任务编号' }) {
+      Field({ label: '任务编号', text: $taskId })
+      Button('生成任务编号')
+        .width('100%')
+        .height(36)
+        .margin({ top: 6 })
+        .backgroundColor('#FFFFFF')
+        .fontColor('#0B0F14')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(999)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
         })
-      Text('任务单标记为仿真')
-        .margin({ left: 8 })
+        .onClick(() => {
+          this.suggestTaskId();
+        })
     }
-    .margin({ top: 10 })
-    Text('坐标单位是米，不是经纬度。默认起终点与示例相同。')
-      .fontSize(12)
-      .fontColor('#5B6573')
-      .margin({ top: 8 })
-    Button(this.busy ? '提交中…' : '提交任务单')
-      .width('100%')
-      .height(48)
-      .margin({ top: 12 })
-      .backgroundColor('#E6FF3B')
-      .fontColor('#0B0F14')
-      .borderRadius(999)
-      .enabled(!this.busy)
-      .stateStyles({
-        pressed: { .backgroundColor('#D3F11F') },
-        normal: { .backgroundColor('#E6FF3B') }
-      })
-      .onClick(() => {
-        this.submitTask();
-      })
+    FormCard({ title: '起点' }) {
+      Field({ label: '起点向东（米）', text: $originX })
+      Field({ label: '起点向北（米）', text: $originY })
+      Button('在地图上选择起点')
+        .width('100%')
+        .height(38)
+        .margin({ top: 6 })
+        .backgroundColor('#FFFFFF')
+        .fontColor('#0B0F14')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(999)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
+        .onClick(() => {
+          this.pickPoint('origin');
+        })
+      Field({ label: '起点高度（米）', text: $originAlt })
+    }
+    FormCard({ title: '终点' }) {
+      Field({ label: '终点向东（米）', text: $destX })
+      Field({ label: '终点向北（米）', text: $destY })
+      Button('在地图上选择终点')
+        .width('100%')
+        .height(38)
+        .margin({ top: 6 })
+        .backgroundColor('#FFFFFF')
+        .fontColor('#0B0F14')
+        .border({ width: 1, color: '#E7EBF1' })
+        .borderRadius(999)
+        .stateStyles({
+          pressed: { .opacity(0.72) },
+          normal: { .opacity(1) }
+        })
+        .onClick(() => {
+          this.pickPoint('destination');
+        })
+      Field({ label: '终点高度（米）', text: $destAlt })
+    }
+    FormCard({ title: '载荷与机型' }) {
+      Field({ label: '载荷（千克）', text: $payload })
+      Field({ label: '机型', text: $vehicleType, hint: '未指定' })
+    }
+    FormCard({ title: '能量与时限' }) {
+      Field({ label: '初始能量（瓦时）', text: $initialEnergy })
+      Field({ label: '保留能量（瓦时）', text: $reserveEnergy })
+      Field({ label: '时限（秒，可留空）', text: $timeLimit })
+    }
+    FormCard({ title: '提交' }) {
+      Row() {
+        Checkbox()
+          .select(this.simulated)
+          .selectedColor('#E6FF3B')
+          .unselectedColor('#E7EBF1')
+          .mark({ strokeColor: '#0B0F14', strokeWidth: 2 })
+          .onChange((on: boolean) => {
+            this.simulated = on;
+          })
+        Text('任务单标记为仿真')
+          .margin({ left: 8 })
+      }
+      .margin({ top: 10 })
+      Text('坐标单位是米，不是经纬度。默认起终点与示例相同。')
+        .fontSize(12)
+        .fontColor('#5B6573')
+        .margin({ top: 8 })
+      Button(this.busy ? '提交中…' : '提交任务单')
+        .width('100%')
+        .height(48)
+        .margin({ top: 12 })
+        .backgroundColor('#E6FF3B')
+        .fontColor('#0B0F14')
+        .borderRadius(999)
+        .enabled(!this.busy)
+        .stateStyles({
+          pressed: { .backgroundColor('#D3F11F') },
+          normal: { .backgroundColor('#E6FF3B') }
+        })
+        .onClick(() => {
+          this.submitTask();
+        })
+    }
   }
 
   @Builder
   sceneForm() {
     if (this.scene !== null) {
-      Text('场景 ' + this.scene.scene_id)
-        .fontSize(13)
-      Text(this.scene.is_simulated ? '场景标记：仿真' : '场景标记：非仿真')
-        .fontSize(13)
-        .margin({ top: 4 })
-      Text('障碍 ' + String(this.scene.counts.obstacles) + '，禁飞区 ' +
-        String(this.scene.counts.restriction_zones) + '，备降点 ' + String(this.scene.counts.landing_sites))
-        .fontSize(13)
-        .margin({ top: 4, bottom: 8 })
-      Text('生效禁飞区（可多选）')
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
+      FormCard({ title: '场景概况' }) {
+        Text('场景 ' + this.scene.scene_id)
+          .fontSize(13)
+        Text(this.scene.is_simulated ? '场景标记：仿真' : '场景标记：非仿真')
+          .fontSize(13)
+          .margin({ top: 4 })
+        Text('障碍 ' + String(this.scene.counts.obstacles) + '，禁飞区 ' +
+          String(this.scene.counts.restriction_zones) + '，备降点 ' + String(this.scene.counts.landing_sites))
+          .fontSize(13)
+          .margin({ top: 4 })
+      }
+      FormCard({ title: '生效禁飞区（可多选）' }) {
       ForEach(this.scene.restriction_zones, (zone: GeoPolygon) => {
         CheckRow({
           itemId: zone.id,
@@ -472,10 +515,8 @@ struct TaskCreatePage {
           }
         })
       }, (zone: GeoPolygon) => zone.id)
-      Text('占用备降点（可多选）')
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .margin({ top: 8 })
+      }
+      FormCard({ title: '占用备降点（可多选）' }) {
       ForEach(this.scene.landing_sites, (site: LandingSite) => {
         CheckRow({
           itemId: site.site_id,
@@ -491,7 +532,9 @@ struct TaskCreatePage {
         .fontSize(12)
         .fontColor('#5B6573')
         .margin({ top: 4 })
+      }
     }
+    FormCard({ title: '快照' }) {
     Button(this.busy ? '提交中…' : '生成快照')
       .width('100%')
       .height(48)
@@ -507,10 +550,12 @@ struct TaskCreatePage {
       .onClick(() => {
         this.submitScene();
       })
+    }
   }
 
   @Builder
   planForm() {
+    FormCard({ title: '规划方式' }) {
     Text(this.snapshotId.length === 0 ? '还没有快照。' : '快照已生成，可以开始规划。')
       .fontSize(13)
       .fontColor('#0B0F14')
@@ -534,7 +579,9 @@ struct TaskCreatePage {
       .onClick(() => {
         this.submitPlan();
       })
+    }
     if (this.plan !== null) {
+      FormCard({ title: '规划结果' }) {
       Text(this.plan.route.found ? '已找到航线' : '没有航线')
         .fontSize(18)
         .fontColor(this.plan.route.found ? '#0B0F14' : '#B54708')
@@ -602,6 +649,7 @@ struct TaskCreatePage {
             params: { taskId: this.taskId, routeId: this.plan === null ? '' : this.plan.route.route_id }
           });
         })
+      }
     }
   }
 }
